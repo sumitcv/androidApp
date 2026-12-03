@@ -1,6 +1,6 @@
 name: BuildApk
 
-# Builds the Android apps in this repository (NammaMetroPlus and RFSignalMonitor), runs their unit tests
+# Builds the Android apps in this repository (NammaMetroPlus, RFSignalMonitor and DriveTelemetry), runs their unit tests
 # and keeps the APK files. Start it by pushing to main, by opening a pull request, from the Actions tab
 # (Run workflow), or by pushing a tag that starts with v (for example v3.0), which also makes a Release.
 on:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [NammaMetroPlus, RFSignalMonitor]
+        project: [NammaMetroPlus, RFSignalMonitor, DriveTelemetry]
     defaults:
       run:
         working-directory: ${{ matrix.project }}
