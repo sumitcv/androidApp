@@ -1,8 +1,8 @@
 name: BuildApk
 
-# Builds the Namma Metro Plus app, runs its unit tests and keeps the APK files.
-# Start it by pushing to main, by opening a pull request, from the Actions tab (Run workflow),
-# or by pushing a tag that starts with v (for example v3.0), which also makes a Release.
+# Builds the Android apps in this repository (NammaMetroPlus and RFSignalMonitor), runs their unit tests
+# and keeps the APK files. Start it by pushing to main, by opening a pull request, from the Actions tab
+# (Run workflow), or by pushing a tag that starts with v (for example v3.0), which also makes a Release.
 on:
   push:
     branches: [main]
@@ -21,9 +21,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [NammaMetroPlus, RFSignalMonitor]
     defaults:
       run:
-        working-directory: NammaMetroPlus
+        working-directory: ${{ matrix.project }}
     steps:
       - name: Get the code
         uses: actions/checkout@v4
@@ -34,11 +38,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Accept the SDK licences and install the parts the app needs
+      - name: Accept the SDK licences and install the parts the apps need
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0"
 
       - name: Set up Gradle (keeps downloads between runs)
         uses: gradle/actions/setup-gradle@v4
@@ -52,26 +56,31 @@ jobs:
       - name: Build the APK files
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
+      - name: Give the APK files their app names
+        run: |
+          cp App/build/outputs/apk/debug/App-debug.apk "${{ matrix.project }}-debug.apk"
+          cp App/build/outputs/apk/release/App-release.apk "${{ matrix.project }}-release.apk"
+
       - name: Keep the debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: NammaMetroPlusDebug
-          path: NammaMetroPlus/App/build/outputs/apk/debug/App-debug.apk
+          name: ${{ matrix.project }}Debug
+          path: ${{ matrix.project }}/${{ matrix.project }}-debug.apk
           if-no-files-found: error
 
       - name: Keep the release APK (signed with the debug key, so it installs but is not for the Play Store)
         uses: actions/upload-artifact@v4
         with:
-          name: NammaMetroPlusRelease
-          path: NammaMetroPlus/App/build/outputs/apk/release/App-release.apk
+          name: ${{ matrix.project }}Release
+          path: ${{ matrix.project }}/${{ matrix.project }}-release.apk
           if-no-files-found: error
 
       - name: Keep the test report when something fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: TestReports
-          path: NammaMetroPlus/App/build/reports/tests/
+          name: TestReports${{ matrix.project }}
+          path: ${{ matrix.project }}/App/build/reports/tests/
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -84,11 +93,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: apks
+          pattern: "*{Debug,Release}"
 
       - name: Publish the Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            apks/NammaMetroPlusDebug/App-debug.apk
-            apks/NammaMetroPlusRelease/App-release.apk
+          files: apks/*/*.apk
           generate_release_notes: true
