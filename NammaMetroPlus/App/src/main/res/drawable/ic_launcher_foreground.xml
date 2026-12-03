@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher glyph: a metro train with a purple/green split, on a white disc -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+    <path android:fillColor="#6A1B9A"
+        android:pathData="M54,32c-12,0 -20,1.6 -20,10v22c0,4.4 3.6,8 8,8l-3,3.5v1.5h5l4.5,-5h11l4.5,5h5v-1.5l-3,-3.5c4.4,0 8,-3.6 8,-8V42c0,-8.4 -8,-10 -20,-10z" />
+    <path android:fillColor="#2E7D32"
+        android:pathData="M54,32c12,0 20,1.6 20,10v22c0,4.4 -3.6,8 -8,8l3,3.5v1.5h-5l-4.5,-5h-5.5z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39,43h30v11h-30z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42,62m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M66,62m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>

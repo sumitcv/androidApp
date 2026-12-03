@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": 1,
+  "publishedAt": "2026-12-01",
+  "source": "Bundled with the app",
+  "timetable": {
+    "weekday": {
+      "lastDepartureMinute": 1380,
+      "windows": [
+        {
+          "from": "05:00",
+          "to": "07:00",
+          "headway": [
+            15
+          ]
+        },
+        {
+          "from": "07:00",
+          "to": "08:00",
+          "headway": [
+            8
+          ]
+        },
+        {
+          "from": "08:00",
+          "to": "11:30",
+          "headway": [
+            5
+          ],
+          "coreHeadway": [
+            4,
+            3
+          ]
+        },
+        {
+          "from": "11:30",
+          "to": "16:30",
+          "headway": [
+            8,
+            10
+          ]
+        },
+        {
+          "from": "16:30",
+          "to": "20:30",
+          "headway": [
+            5
+          ]
+        },
+        {
+          "from": "20:30",
+          "to": "23:00",
+          "headway": [
+            10,
+            15
+          ]
+        }
+      ]
+    },
+    "saturday": {
+      "lastDepartureMinute": 1380,
+      "windows": [
+        {
+          "from": "05:00",
+          "to": "07:00",
+          "headway": [
+            15
+          ]
+        },
+        {
+          "from": "07:00",
+          "to": "08:00",
+          "headway": [
+            8
+          ]
+        },
+        {
+          "from": "08:00",
+          "to": "11:30",
+          "headway": [
+            5
+          ],
+          "coreHeadway": [
+            4,
+            3
+          ]
+        },
+        {
+          "from": "11:30",
+          "to": "16:30",
+          "headway": [
+            8,
+            10
+          ]
+        },
+        {
+          "from": "16:30",
+          "to": "20:30",
+          "headway": [
+            5
+          ]
+        },
+        {
+          "from": "20:30",
+          "to": "23:00",
+          "headway": [
+            10,
+            15
+          ]
+        }
+      ]
+    },
+    "sunday": {
+      "lastDepartureMinute": 1380,
+      "windows": [
+        {
+          "from": "07:00",
+          "to": "11:00",
+          "headway": [
+            10
+          ]
+        },
+        {
+          "from": "11:00",
+          "to": "20:00",
+          "headway": [
+            8,
+            10
+          ]
+        },
+        {
+          "from": "20:00",
+          "to": "23:00",
+          "headway": [
+            10,
+            15
+          ]
+        }
+      ]
+    }
+  },
+  "fares": {
+    "label": "Estimate: the February 2025 slabs plus the 5% revision of February 2026. Not checked against BMRCL.",
+    "smartCardDiscountPercent": 5,
+    "maxFare": 95,
+    "slabs": [
+      {
+        "upToKm": 2,
+        "fare": 11
+      },
+      {
+        "upToKm": 4,
+        "fare": 21
+      },
+      {
+        "upToKm": 6,
+        "fare": 32
+      },
+      {
+        "upToKm": 8,
+        "fare": 42
+      },
+      {
+        "upToKm": 10,
+        "fare": 53
+      },
+      {
+        "upToKm": 15,
+        "fare": 63
+      },
+      {
+        "upToKm": 20,
+        "fare": 74
+      },
+      {
+        "upToKm": 25,
+        "fare": 84
+      },
+      {
+        "upToKm": 30,
+        "fare": 95
+      }
+    ]
+  },
+  "parking": {
+    "stations": [
+      {
+        "code": "IDN",
+        "twoWheeler": true,
+        "fourWheeler": false,
+        "note": "Two-wheelers only, up to about 155 (older BMRCL tender report). Check on site."
+      },
+      {
+        "code": "KGWA",
+        "twoWheeler": true,
+        "fourWheeler": true,
+        "note": "About 500 two-wheelers and 82 cars (older tender report). Check on site."
+      },
+      {
+        "code": "HSLI",
+        "twoWheeler": null,
+        "fourWheeler": false,
+        "note": "No four-wheeler parking reported."
+      },
+      {
+        "code": "AGPP",
+        "twoWheeler": null,
+        "fourWheeler": true,
+        "note": "Car parking reported. Check on site."
+      }
+    ]
+  }
+}
