@@ -13,10 +13,15 @@ An offline-first Android companion for Bengaluru's Namma Metro (BMRCL) commuters
 3. Open this folder in Android Studio and press Run, or from a terminal:
 
 ```bash
-gradle wrapper --gradle-version 8.11.1   # one time only
 ./gradlew assembleDebug                  # App/build/outputs/apk/debug/App-debug.apk
 ./gradlew testDebugUnitTest
 ```
+
+On Windows use `gradlew.bat` instead of `./gradlew`. The wrapper downloads Gradle 8.11.1 by itself the first time.
+
+## Get the APK from GitHub
+
+The workflow in `.github/workflows/BuildApk.yml` builds the app on every push to `main`. Open the **Actions** tab, pick the latest run, and download the `NammaMetroPlusDebug` file from **Artifacts**. Pushing a tag that starts with `v` (for example `v3.0`) also publishes the APK files on the **Releases** page. These APKs are signed with the debug key: they install on a phone, but are not for the Play Store.
 
 The full guide, with the structure, the data-sync file format and the known limits, is in [BuildGuide.md](BuildGuide.md).
 
