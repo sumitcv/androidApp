@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- tablet sizes -->
+    <dimen name="core_percent_size">30sp</dimen>
+    <dimen name="core_card_padding">14dp</dimen>
+</resources>

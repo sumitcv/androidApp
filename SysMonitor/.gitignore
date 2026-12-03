@@ -1,0 +1,10 @@
+# Build output
+Out/
+
+# Built app and its signature file
+*.apk
+*.idsig
+
+# Signing keys. Build.ps1 makes a local debug key by itself when none exists.
+*.keystore
+*.jks

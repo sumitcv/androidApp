@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/app_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Header -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="⚡ System Monitor" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="22sp" />
+                <TextView android:id="@+id/textSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Live · har second update" android:textColor="#8080D8FF" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/buttonPin" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="＋ Widget" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:background="@drawable/card_bg" android:paddingStart="18dp" android:paddingEnd="18dp" />
+        </LinearLayout>
+
+        <!-- Gauges row -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="20dp" android:baselineAligned="false">
+
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:gravity="center_horizontal" android:background="@drawable/card_bg" android:padding="16dp">
+                <FrameLayout android:layout_width="120dp" android:layout_height="120dp">
+                    <ProgressBar android:id="@+id/ringCPU" style="@android:style/Widget.ProgressBar.Horizontal"
+                        android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:max="100" android:progressDrawable="@drawable/ring_cpu" />
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
+                        <TextView android:id="@+id/textCPUPercent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="--" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="28sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="CPU" android:textColor="#80D8FF" android:textSize="13sp" android:letterSpacing="0.15" />
+                    </LinearLayout>
+                </FrameLayout>
+                <TextView android:id="@+id/textCPUFreq" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:text="--" android:textColor="#CCFFFFFF" android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:gravity="center_horizontal" android:background="@drawable/card_bg" android:padding="16dp" android:layout_marginStart="16dp">
+                <FrameLayout android:layout_width="120dp" android:layout_height="120dp">
+                    <ProgressBar android:id="@+id/ringRAM" style="@android:style/Widget.ProgressBar.Horizontal"
+                        android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:max="100" android:progressDrawable="@drawable/ring_ram" />
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
+                        <TextView android:id="@+id/textRAMPercent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="--" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="28sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="RAM" android:textColor="#FF80AB" android:textSize="13sp" android:letterSpacing="0.15" />
+                    </LinearLayout>
+                </FrameLayout>
+                <TextView android:id="@+id/textRAMDetail" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:text="--" android:textColor="#CCFFFFFF" android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:gravity="center_vertical" android:background="@drawable/card_bg" android:padding="14dp" android:layout_marginTop="12dp">
+            <TextView android:id="@+id/textBattery" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="🔋 --" android:textColor="#FFD180" android:textSize="14sp" />
+            <TextView android:id="@+id/textStorage" android:layout_width="0dp" android:layout_weight="1.2" android:layout_height="wrap_content"
+                android:text="💾 --" android:textColor="#EA80FC" android:textSize="14sp" />
+            <TextView android:id="@+id/textUptime" android:layout_width="0dp" android:layout_weight="0.9" android:layout_height="wrap_content"
+                android:gravity="end" android:text="⏱ --" android:textColor="#B9F6CA" android:textSize="14sp" />
+        </LinearLayout>
+        <include layout="@layout/include_extras" />
+
+        <!-- Cores -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:text="CORES" android:textColor="#80D8FF" android:textStyle="bold" android:textSize="13sp" android:letterSpacing="0.2" />
+        <LinearLayout android:id="@+id/coresContainer" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginTop="8dp" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+            android:text="★ = fast (big) core   ·   🟢 &lt;40%   🟡 40–75%   🔴 &gt;75%\nCPU % har core ke idle-time counters se nikala jaata hai (Android apps ko /proc/stat padhne nahi deta)."
+            android:textColor="#80FFFFFF" android:textSize="12sp" android:lineSpacingMultiplier="1.3" />
+    </LinearLayout>
+</ScrollView>

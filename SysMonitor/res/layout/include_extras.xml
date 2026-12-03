@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New sections shared by the phone and tablet layouts: charging, network, CPU history, top RAM apps, alerts -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- Charging + network side by side -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:layout_marginTop="12dp" android:baselineAligned="false">
+
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1.3" android:layout_height="match_parent"
+            android:orientation="vertical" android:background="@drawable/card_bg" android:padding="14dp">
+            <TextView android:id="@+id/textChargeTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="⚡ CHARGING" android:textColor="#FFD180" android:textStyle="bold" android:textSize="12sp" android:letterSpacing="0.15" />
+            <TextView android:id="@+id/textWatts" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:text="--" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="28sp" />
+            <TextView android:id="@+id/textChargeDetail" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#CCFFFFFF" android:textSize="13sp" android:lineSpacingMultiplier="1.25" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:orientation="vertical" android:background="@drawable/card_bg" android:padding="14dp" android:layout_marginStart="10dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="📶 INTERNET" android:textColor="#80D8FF" android:textStyle="bold" android:textSize="12sp" android:letterSpacing="0.15" />
+            <TextView android:id="@+id/textDownload" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:text="↓ --" android:textColor="#69F0AE" android:textStyle="bold" android:textSize="20sp" />
+            <TextView android:id="@+id/textUpload" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" android:text="↑ --" android:textColor="#FF80AB" android:textStyle="bold" android:textSize="20sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- CPU history -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:background="@drawable/card_bg" android:padding="14dp" android:layout_marginTop="12dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="📈 CPU — pichhle 60 second (live)" android:textColor="#80D8FF" android:textStyle="bold" android:textSize="12sp" />
+        <com.local.sysmonitor.LineGraphView android:id="@+id/graphLive"
+            android:layout_width="match_parent" android:layout_height="110dp" android:layout_marginTop="8dp" />
+        <TextView android:id="@+id/textHistoryTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:text="🕑 CPU — pichhle 2 ghante (har minute, screen on rehne par)" android:textColor="#80D8FF" android:textStyle="bold" android:textSize="12sp" />
+        <com.local.sysmonitor.LineGraphView android:id="@+id/graphHistory"
+            android:layout_width="match_parent" android:layout_height="110dp" android:layout_marginTop="8dp" />
+    </LinearLayout>
+
+    <!-- Top RAM apps -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:background="@drawable/card_bg" android:padding="14dp" android:layout_marginTop="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="🐘 SABSE ZYADA RAM LENE WALE APPS" android:textColor="#FF80AB" android:textStyle="bold" android:textSize="12sp" />
+            <Button android:id="@+id/buttonRefreshApps" android:layout_width="wrap_content" android:layout_height="36dp"
+                android:text="↻ Refresh" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp"
+                android:background="@drawable/chip_bg" android:paddingStart="12dp" android:paddingEnd="12dp" />
+        </LinearLayout>
+        <TextView android:id="@+id/textAppsStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:text="Load ho raha hai…" android:textColor="#99FFFFFF" android:textSize="12sp" />
+        <LinearLayout android:id="@+id/appsContainer" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginTop="4dp" />
+    </LinearLayout>
+
+    <!-- Alerts -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:background="@drawable/card_bg" android:padding="14dp" android:layout_marginTop="12dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="🔔 ALERTS" android:textColor="#B9F6CA" android:textStyle="bold" android:textSize="12sp" android:letterSpacing="0.15" />
+        <Switch android:id="@+id/switchCPUAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:text="CPU 5 minute tak 80% se upar rahe to batao" android:textColor="#E0FFFFFF" android:textSize="14sp" />
+        <Switch android:id="@+id/switchTempAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:text="Battery 42°C se zyada garam ho to batao" android:textColor="#E0FFFFFF" android:textSize="14sp" />
+        <TextView android:id="@+id/textAlertNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:text="Check har minute hota hai, jab screen on ho." android:textColor="#80FFFFFF" android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>
