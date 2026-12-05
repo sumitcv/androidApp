@@ -31,12 +31,23 @@ powershell -ExecutionPolicy Bypass -File Build.ps1 -Install   # builds and insta
 
 The first run creates a local debug key (`SysMonitorDebug.keystore`, password `android`). That file is not stored in Git and is only for test signing. If your `adb` or SDK is somewhere else, change the paths at the top of `Build.ps1`.
 
+## Build on Linux, macOS or Git Bash
+
+`Build.sh` does the same steps as `Build.ps1`. Set `ANDROID_HOME` to your Android SDK (platform 34 and build-tools 34.0.0) and run:
+
+```bash
+bash Build.sh      # builds SysMonitor.apk
+```
+
+GitHub Actions uses this script, so every push to `main` builds the APK; download `SysMonitorDebug` from the **Artifacts** of the latest **BuildApk** run in the **Actions** tab.
+
 ## Layout
 
 ```
 SysMonitor/
 ├── AndroidManifest.xml
-├── Build.ps1
+├── Build.ps1       Windows build
+├── Build.sh        Linux, macOS and Git Bash build (used by GitHub Actions)
 ├── res/        layouts, drawables, strings, widget description
 └── src/com/local/sysmonitor/
     ├── MainActivity.java         main screen

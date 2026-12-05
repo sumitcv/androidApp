@@ -1,6 +1,7 @@
 name: BuildApk
 
-# Builds the Android apps in this repository (NammaMetroPlus, RFSignalMonitor and DriveTelemetry), runs their unit tests
+# Builds every Android app in this repository (NammaMetroPlus, RFSignalMonitor, DriveTelemetry, OneLockVault and
+# SysMonitor), runs their unit tests
 # and keeps the APK files. Start it by pushing to main, by opening a pull request, from the Actions tab
 # (Run workflow), or by pushing a tag that starts with v (for example v3.0), which also makes a Release.
 on:
@@ -82,9 +83,94 @@ jobs:
           name: TestReports${{ matrix.project }}
           path: ${{ matrix.project }}/App/build/reports/tests/
 
+  buildOneLockVault:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: OneLockVault
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept the SDK licences and install the parts the app needs
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Set up Gradle (keeps downloads between runs)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make the wrapper runnable
+        run: chmod +x gradlew
+
+      - name: Run the unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      # The release build is only checked here: without a keystore.properties file it is unsigned, and a password
+      # manager is not published with a debug key.
+      - name: Build the APK files
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Give the debug APK its app name
+        run: cp app/build/outputs/apk/debug/app-debug.apk OneLockVault-debug.apk
+
+      - name: Keep the debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneLockVaultDebug
+          path: OneLockVault/OneLockVault-debug.apk
+          if-no-files-found: error
+
+      - name: Keep the test report when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestReportsOneLockVault
+          path: OneLockVault/app/build/reports/tests/
+
+  buildSysMonitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: SysMonitor
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the SDK parts the app needs
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: "Build the APK with Build.sh (no Gradle; it runs aapt2, javac, d8, zipalign and apksigner)"
+        run: bash Build.sh
+
+      - name: Keep the APK (signed with a throw-away debug key, so it installs but is not for the Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysMonitorDebug
+          path: SysMonitor/SysMonitor.apk
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, buildOneLockVault, buildSysMonitor]
     runs-on: ubuntu-latest
     permissions:
       contents: write
