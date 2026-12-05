@@ -28,6 +28,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -61,6 +62,12 @@ class LocationTrackingService : LifecycleService() {
         private const val NOTIFICATION_THROTTLE_MS = 5_000L
         private const val BEEP_REPEAT_MS = 4_000L
         private const val BEEP_DURATION_MS = 250
+        private const val PARKING_CHANNEL_ID = "parkingSpot"
+        private const val PARKING_NOTIFICATION_ID = 1002
+        /** How many parking spots that are not pinned are kept (the newest ones). */
+        private const val MAX_UNPINNED_PARKING = 3
+        /** A last fix older than this is mentioned in the note of the parking spot. */
+        private const val OLD_FIX_NOTE_AFTER_MS = 60_000L
         /** Trips shorter than this (both distance and time) are discarded as accidental starts. */
         private const val MIN_SAVED_DISTANCE_M = 100.0
         private const val MIN_SAVED_SECONDS = 30.0
@@ -85,6 +92,16 @@ class LocationTrackingService : LifecycleService() {
     private lateinit var fusedClient: FusedLocationProviderClient
     private lateinit var settings: TripSettings
     private var toneGenerator: ToneGenerator? = null
+    private lateinit var motionSensor: MotionSensor
+    private var voiceSpeaker: VoiceAlertSpeaker? = null
+    private val detector = DrivingEventDetector()
+    private val tripEvents = mutableListOf<DrivingEvent>()
+    private var wasTripActive = false
+    private var isMotionSensorOn = false
+    private var previousFixElapsedMs = 0L
+    private var lastLocation: Location? = null
+    /** The voice says the alert at most once per this many seconds (a setting), so it never repeats every second. */
+    private val voiceCooldown = AlertCooldown { settings.voiceCooldownSeconds.value * 1000L }
 
     private var isReceivingUpdates = false
     private var registeredAtMs = 0L
@@ -110,6 +127,7 @@ class LocationTrackingService : LifecycleService() {
         super.onCreate()
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
         settings = TripSettings.get(this)
+        motionSensor = MotionSensor(this)
         toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) }.getOrNull()
         createNotificationChannel()
         TelemetryHub.setServiceRunning(true)
@@ -122,6 +140,22 @@ class LocationTrackingService : LifecycleService() {
             }
         }
         engine.autoModeEnabled = settings.isAutoMode.value
+        // The voice engine is only started while the voice alert is switched on.
+        lifecycleScope.launch {
+            settings.isVoiceEnabled.collect { isEnabled ->
+                if (isEnabled && voiceSpeaker == null) {
+                    voiceSpeaker = VoiceAlertSpeaker(this@LocationTrackingService)
+                } else if (!isEnabled) {
+                    voiceSpeaker?.release()
+                    voiceSpeaker = null
+                }
+            }
+        }
+        // The motion sensor listens only during a running trip with event detection switched on.
+        lifecycleScope.launch {
+            combine(settings.isEventDetectionEnabled, settings.useMotionSensor) { events, sensor -> events && sensor }
+                .collect { syncMotionSensor(engine.currentSnapshot) }
+        }
         // Watchdog: notices when fixes stop arriving, and makes the GPS request again if it has gone quiet.
         lifecycleScope.launch {
             while (true) {
@@ -150,9 +184,18 @@ class LocationTrackingService : LifecycleService() {
         }
 
         when (intent?.action) {
-            ACTION_START_TRIP -> engine.startTrip()
-            ACTION_PAUSE_TRIP -> engine.pauseTrip()
-            ACTION_RESUME_TRIP -> engine.resumeTrip()
+            ACTION_START_TRIP -> {
+                engine.startTrip()
+                trackTripState(engine.currentSnapshot)
+            }
+            ACTION_PAUSE_TRIP -> {
+                engine.pauseTrip()
+                trackTripState(engine.currentSnapshot)
+            }
+            ACTION_RESUME_TRIP -> {
+                engine.resumeTrip()
+                trackTripState(engine.currentSnapshot)
+            }
             ACTION_STOP_TRIP -> {
                 finishAndSaveTrip()
                 // Keep GPS on if Auto mode needs it or the dashboard is still showing live speed.
@@ -180,6 +223,10 @@ class LocationTrackingService : LifecycleService() {
         stopLocationUpdates()
         // Never lose a drive: if the service is killed mid-trip, save what we have.
         finishAndSaveTrip()
+        motionSensor.stop()
+        isMotionSensorOn = false
+        voiceSpeaker?.release()
+        voiceSpeaker = null
         toneGenerator?.release()
         toneGenerator = null
         TelemetryHub.setServiceRunning(false)
@@ -233,7 +280,10 @@ class LocationTrackingService : LifecycleService() {
     }
 
     private fun onLocation(location: Location) {
+        val previousFixElapsed = previousFixElapsedMs
+        previousFixElapsedMs = location.elapsedRealtimeNanos / 1_000_000L
         lastFixAtMs = SystemClock.elapsedRealtime()
+        lastLocation = location
         val fix = GPSFix(
             elapsedRealtimeMillis = location.elapsedRealtimeNanos / 1_000_000L,
             latitude = location.latitude,
@@ -241,22 +291,131 @@ class LocationTrackingService : LifecycleService() {
             speedMps = if (location.hasSpeed()) location.speed else null,
             altitudeMeters = if (location.hasAltitude()) location.altitude else null,
             horizontalAccuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+            bearingDegrees = if (location.hasBearing()) location.bearing else null,
+        )
+        // The newest position, so the "Save Location" button can store it in one tap.
+        TelemetryHub.publishFix(
+            LatestFix(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                altitudeMeters = if (location.hasAltitude()) location.altitude else null,
+                accuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+                timeMillis = if (location.time > 0) location.time else System.currentTimeMillis(),
+            ),
         )
         val snapshot = engine.onFix(fix)
+        trackTripState(snapshot)
+        detectEvents(fix, snapshot, previousFixElapsed)
         handleSpeedAlert(snapshot)
         publish(snapshot, forceNotification = false)
+    }
+
+    // ---- harsh driving events ---------------------------------------------------------------
+
+    /** A new trip starts with an empty event list; the motion sensor follows the trip state. */
+    private fun trackTripState(snapshot: TelemetrySnapshot) {
+        if (!wasTripActive && snapshot.isTripActive) {
+            tripEvents.clear()
+            detector.reset()
+        }
+        wasTripActive = snapshot.isTripActive
+        syncMotionSensor(snapshot)
+    }
+
+    private fun syncMotionSensor(snapshot: TelemetrySnapshot) {
+        val isWanted = snapshot.tripState == TripState.RUNNING && settings.isEventDetectionEnabled.value && settings.useMotionSensor.value
+        if (isWanted && !isMotionSensorOn) {
+            motionSensor.start()
+            isMotionSensorOn = true
+        } else if (!isWanted && isMotionSensorOn) {
+            motionSensor.stop()
+            isMotionSensorOn = false
+        }
+    }
+
+    private fun detectEvents(fix: GPSFix, snapshot: TelemetrySnapshot, previousFixElapsed: Long) {
+        if (snapshot.tripState != TripState.RUNNING || !settings.isEventDetectionEnabled.value) {
+            detector.reset()
+            return
+        }
+        detector.sensitivity = settings.eventSensitivity.value
+        detector.useSensor = settings.useMotionSensor.value && motionSensor.isAvailable
+        detector.sensorNoiseFloor = settings.sensorNoiseFloor.value.toDouble()
+        val peak = if (detector.useSensor && previousFixElapsed > 0) motionSensor.peakSince(previousFixElapsed) else null
+        tripEvents += detector.onFix(fix, snapshot.liveSpeedKmh, peak, System.currentTimeMillis())
     }
 
     // ---- trip end ---------------------------------------------------------------------------
 
     private fun finishAndSaveTrip() {
         val finalSnapshot = engine.stopTrip() ?: return
+        val events = tripEvents.toList()
+        tripEvents.clear()
+        detector.reset()
+        trackTripState(engine.currentSnapshot)
         publish(engine.currentSnapshot, forceNotification = true)
+
+        // The car is parked now, even if the trip was too short to keep: remember where.
+        saveParkingSpot()
+
         if (finalSnapshot.distanceMeters < MIN_SAVED_DISTANCE_M && finalSnapshot.elapsedSeconds < MIN_SAVED_SECONDS) return
         val trip = TripEntity.fromSnapshot(finalSnapshot, endTimeMillis = System.currentTimeMillis())
-        val dao = TripDatabase.get(applicationContext).tripDao()
+        val database = TripDatabase.get(applicationContext)
         // App-wide scope: the insert must survive this service being destroyed.
-        TripDatabase.writeScope.launch { dao.insert(trip) }
+        TripDatabase.writeScope.launch {
+            val tripId = database.tripDao().insert(trip)
+            if (events.isNotEmpty()) database.eventDao().insertAll(events.map { TripEventEntity.from(it, tripId) })
+        }
+    }
+
+    /** Saves the last GPS position as the parking spot (the newest few that are not pinned are kept). */
+    private fun saveParkingSpot() {
+        val location = lastLocation ?: return
+        val ageMs = SystemClock.elapsedRealtime() - lastFixAtMs
+        val note = if (ageMs > OLD_FIX_NOTE_AFTER_MS) {
+            "The last GPS position was ${ageMs / 60_000L + 1} min old when the trip ended."
+        } else {
+            ""
+        }
+        val spot = SavedSpotEntity(
+            kind = SpotKind.PARKING,
+            label = "Parking spot",
+            note = note,
+            latitude = location.latitude,
+            longitude = location.longitude,
+            altitudeMeters = if (location.hasAltitude()) location.altitude else null,
+            accuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+            timestampMillis = if (location.time > 0) location.time else System.currentTimeMillis(),
+            isPinned = false,
+        )
+        val appContext = applicationContext
+        val dao = TripDatabase.get(appContext).spotDao()
+        TripDatabase.writeScope.launch {
+            dao.insert(spot)
+            dao.trimUnpinnedParking(MAX_UNPINNED_PARKING)
+            TelemetryHub.postMessage("Parking spot saved")
+            notifyParkingSaved(appContext)
+        }
+    }
+
+    private fun notifyParkingSaved(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val open = PendingIntent.getActivity(
+            context, 10,
+            Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_TAB, MainActivity.TAB_SAVED_SPOTS)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, PARKING_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle("Parking spot saved")
+            .setContentText("Open the app to see it or to find your car in Google Maps.")
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(open)
+            .build()
+        manager.notify(PARKING_NOTIFICATION_ID, notification)
     }
 
     private fun shutDown() {
@@ -274,7 +433,21 @@ class LocationTrackingService : LifecycleService() {
             return
         }
         val now = SystemClock.elapsedRealtime()
-        if (!wasOverLimit || now - lastBeepAtMs >= BEEP_REPEAT_MS) {
+        var shouldBeep = settings.isBeepEnabled.value
+
+        if (settings.isVoiceEnabled.value) {
+            val speaker = voiceSpeaker
+            if (speaker != null && speaker.status.value == VoiceStatus.READY) {
+                // At most once per cooldown, never every second.
+                if (voiceCooldown.tryFire(now)) {
+                    speaker.speak(SpeedAlertPhrase.build(snapshot.liveSpeedKmh.roundToInt(), settings.speedLimitKmh.value))
+                }
+            } else {
+                shouldBeep = true // the voice is not ready (or has no offline voice): never leave the driver without an alert
+            }
+        }
+
+        if (shouldBeep && (!wasOverLimit || now - lastBeepAtMs >= BEEP_REPEAT_MS)) {
             toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
             lastBeepAtMs = now
         }
@@ -304,6 +477,11 @@ class LocationTrackingService : LifecycleService() {
             setShowBadge(false)
         }
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        val parkingChannel = NotificationChannel(PARKING_CHANNEL_ID, "Parking spot", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Confirms that the parking spot was saved when a trip ends"
+            setShowBadge(false)
+        }
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(parkingChannel)
     }
 
     private fun buildNotification(snapshot: TelemetrySnapshot): Notification {

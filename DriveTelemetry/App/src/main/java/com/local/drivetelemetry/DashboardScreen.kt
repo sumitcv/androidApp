@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,18 +68,18 @@ import kotlin.math.roundToInt
 // Theme: pure AMOLED black, high-contrast cyan / amber / white (no glare at night)
 // ---------------------------------------------------------------------------------------------
 
-private val AMOLED_BLACK = Color(0xFF000000)
-private val PANEL_COLOR = Color(0xFF0B0B0D)
-private val TRACK_COLOR = Color(0xFF17171B)
-private val CYAN = Color(0xFF00E5FF)
-private val AMBER = Color(0xFFFFC400)
-private val ALERT_RED = Color(0xFFFF1744)
-private val SAFE_GREEN = Color(0xFF00E676)
-private val MUTED_TEXT = Color(0xFF8C9199)
-private val WHITE = Color(0xFFFFFFFF)
+internal val AMOLED_BLACK = Color(0xFF000000)
+internal val PANEL_COLOR = Color(0xFF0B0B0D)
+internal val TRACK_COLOR = Color(0xFF17171B)
+internal val CYAN = Color(0xFF00E5FF)
+internal val AMBER = Color(0xFFFFC400)
+internal val ALERT_RED = Color(0xFFFF1744)
+internal val SAFE_GREEN = Color(0xFF00E676)
+internal val MUTED_TEXT = Color(0xFF8C9199)
+internal val WHITE = Color(0xFFFFFFFF)
 
 /** Tabular (fixed-width) digits so numbers don't jiggle as they change. */
-private val TABULAR = TextStyle(fontFeatureSettings = "tnum")
+internal val TABULAR = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
 fun DriveTelemetryTheme(content: @Composable () -> Unit) {
@@ -115,14 +116,15 @@ fun DashboardScreen(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
-    onSpeedLimitChange: (Int) -> Unit,
+    onSpeedLimitAdjust: (Int) -> Unit,
     onAutoModeChange: (Boolean) -> Unit,
     onOpenHistory: () -> Unit,
+    onSaveLocation: () -> Unit,
 ) {
     var isStopConfirmVisible by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(AMOLED_BLACK)) {
-        val isPortrait = maxHeight > maxWidth
+        val isPortrait = maxHeight > maxWidth && maxWidth < WIDE_WIDTH
         val isNarrow = maxWidth < NARROW_WIDTH_THRESHOLD
         val gaugePanel: @Composable (Modifier) -> Unit = { panelModifier ->
             LeftPanel(
@@ -135,9 +137,10 @@ fun DashboardScreen(
                 onPause = onPause,
                 onResume = onResume,
                 onStop = { isStopConfirmVisible = true },
-                onSpeedLimitChange = onSpeedLimitChange,
+                onSpeedLimitAdjust = onSpeedLimitAdjust,
                 onAutoModeChange = onAutoModeChange,
                 onOpenHistory = onOpenHistory,
+                onSaveLocation = onSaveLocation,
                 modifier = panelModifier,
             )
         }
@@ -149,10 +152,12 @@ fun DashboardScreen(
                 SpeedZonePanel(snapshot, isNarrow, Modifier.weight(0.44f).fillMaxWidth())
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(16.dp)) {
-                gaugePanel(Modifier.weight(0.45f).fillMaxHeight())
-                Spacer(Modifier.width(16.dp))
-                SpeedZonePanel(snapshot, isNarrow = false, Modifier.weight(0.55f).fillMaxHeight())
+            // A phone held sideways is only about 330 dp tall: give the gauges more width and the zone chart less.
+            val isShort = maxHeight < COMPACT_HEIGHT_THRESHOLD
+            Row(Modifier.fillMaxSize().padding(if (isShort) 10.dp else 16.dp)) {
+                gaugePanel(Modifier.weight(if (isShort) 0.52f else 0.45f).fillMaxHeight())
+                Spacer(Modifier.width(if (isShort) 10.dp else 16.dp))
+                SpeedZonePanel(snapshot, isNarrow = isShort, Modifier.weight(if (isShort) 0.48f else 0.55f).fillMaxHeight())
             }
         }
         if (snapshot.isOverSpeedLimit) OverSpeedBorder()
@@ -183,14 +188,16 @@ private fun LeftPanel(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
-    onSpeedLimitChange: (Int) -> Unit,
+    onSpeedLimitAdjust: (Int) -> Unit,
     onAutoModeChange: (Boolean) -> Unit,
     onOpenHistory: () -> Unit,
+    onSaveLocation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Phones in landscape are only ~400 dp tall: switch to a compact layout there, keep the big one on tablets.
     BoxWithConstraints(modifier) {
         val sizes = if (maxHeight < COMPACT_HEIGHT_THRESHOLD) COMPACT_SIZES else REGULAR_SIZES
+        val panelWidth = maxWidth
         val tiles: List<Triple<String, String, Color>> = listOf(
             Triple("ALTITUDE", snapshot.altitudeMeters?.let { "${it.roundToInt()} m" } ?: "--", WHITE),
             Triple("MAX SPEED", "${snapshot.maxSpeedKmh.roundToInt()} km/h", AMBER),
@@ -208,12 +215,16 @@ private fun LeftPanel(
 
             // Huge speedometer takes all spare height. Unit sits beside the number (baseline-aligned)
             // so the digits can use the full height.
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // Never taller than the space left, so the number is not cut off however crowded the screen is.
+                val fontScale = LocalDensity.current.fontScale
+                val fitted = (maxHeight.value * 0.8f / fontScale).sp
+                val speedFont = if (fitted < sizes.speedFont) fitted else sizes.speedFont
                 Row {
                     Text(
                         text = snapshot.liveSpeedKmh.roundToInt().toString(),
                         color = if (snapshot.isOverSpeedLimit) ALERT_RED else WHITE,
-                        fontSize = sizes.speedFont,
+                        fontSize = speedFont,
                         fontWeight = FontWeight.Bold,
                         style = TABULAR,
                         modifier = Modifier.alignByBaseline(),
@@ -238,9 +249,9 @@ private fun LeftPanel(
             }
 
             Spacer(Modifier.height(sizes.gap))
-            TripControls(snapshot, onStart, onPause, onResume, onStop, sizes)
+            TripControls(snapshot, onStart, onPause, onResume, onStop, onSaveLocation, sizes)
             Spacer(Modifier.height(sizes.gap))
-            SettingsRow(speedLimitKmh, isAutoMode, onSpeedLimitChange, onAutoModeChange, sizes)
+            SettingsRow(speedLimitKmh, isAutoMode, onSpeedLimitAdjust, onAutoModeChange, sizes, isSingleRow = panelWidth >= SINGLE_ROW_MIN_WIDTH && sizes.tilesPerRow >= 4)
         }
     }
 }
@@ -260,6 +271,9 @@ private data class PanelSizes(
 )
 
 private val COMPACT_HEIGHT_THRESHOLD = 560.dp
+
+/** Wide enough for the auto switch and all four limit buttons in one row. */
+private val SINGLE_ROW_MIN_WIDTH = 340.dp
 
 private val REGULAR_SIZES = PanelSizes(
     speedFont = 150.sp, unitFont = 26.sp, tilesPerRow = 2,
@@ -320,7 +334,7 @@ private fun StatusRow(snapshot: TelemetrySnapshot, onOpenHistory: () -> Unit) {
         }
         Text(stateText, color = stateColor, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onOpenHistory) { Text("TRIP HISTORY ›", color = CYAN, fontSize = 14.sp) }
+        TextButton(onClick = onOpenHistory) { Text("TRIPS ›", color = CYAN, fontSize = 14.sp) }
     }
 }
 
@@ -347,11 +361,13 @@ private fun TripControls(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
+    onSaveLocation: () -> Unit,
     sizes: PanelSizes,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The trip buttons and Save Location share one row, so the big speed number keeps its height on a phone.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when (snapshot.tripState) {
-            TripState.IDLE -> BigButton("START TRIP", CYAN, sizes, onStart)
+            TripState.IDLE -> BigButton("START TRIP", CYAN, sizes, onStart, weight = 1.1f)
             TripState.RUNNING -> {
                 BigButton("PAUSE", AMBER, sizes, onPause)
                 BigButton("STOP", ALERT_RED, sizes, onStop)
@@ -361,14 +377,15 @@ private fun TripControls(
                 BigButton("STOP", ALERT_RED, sizes, onStop)
             }
         }
+        SaveLocationButton(onSaveLocation, sizes, weight = if (snapshot.tripState == TripState.IDLE) 1.2f else 1.3f)
     }
 }
 
 @Composable
-private fun RowScope.BigButton(label: String, color: Color, sizes: PanelSizes, onClick: () -> Unit) {
+private fun RowScope.BigButton(label: String, color: Color, sizes: PanelSizes, onClick: () -> Unit, weight: Float = 1f) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f).height(sizes.buttonHeight),
+        modifier = Modifier.weight(weight).height(sizes.buttonHeight),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = AMOLED_BLACK),
     ) {
@@ -380,50 +397,58 @@ private fun RowScope.BigButton(label: String, color: Color, sizes: PanelSizes, o
 private fun SettingsRow(
     speedLimitKmh: Int,
     isAutoMode: Boolean,
-    onSpeedLimitChange: (Int) -> Unit,
+    onSpeedLimitAdjust: (Int) -> Unit,
     onAutoModeChange: (Boolean) -> Unit,
     sizes: PanelSizes,
+    isSingleRow: Boolean,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val autoSwitch: @Composable () -> Unit = {
         Switch(
             checked = isAutoMode,
             onCheckedChange = onAutoModeChange,
             colors = SwitchDefaults.colors(checkedTrackColor = CYAN, checkedThumbColor = AMOLED_BLACK),
         )
-        Spacer(Modifier.width(8.dp))
-        Text("Auto start / pause", color = WHITE, fontSize = 14.sp)
-        Spacer(Modifier.weight(1f))
-        Text("LIMIT", color = MUTED_TEXT, fontSize = 12.sp, letterSpacing = 1.sp)
-        Spacer(Modifier.width(8.dp))
-        val step = TripSettings.SPEED_LIMIT_STEP_KMH
-        StepperButton("−", sizes.stepperSize) {
-            // Below the minimum turns the alert off.
-            onSpeedLimitChange(if (speedLimitKmh <= TripSettings.MIN_SPEED_LIMIT_KMH) 0 else speedLimitKmh - step)
+    }
+    if (isSingleRow) {
+        // Short screens: "Auto" and the limit buttons side by side to save a whole row of height.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            autoSwitch()
+            Spacer(Modifier.width(6.dp))
+            Text("Auto", color = WHITE, fontSize = 14.sp)
+            SpeedLimitStepper(speedLimitKmh, onSpeedLimitAdjust, buttonHeight = sizes.stepperSize, modifier = Modifier.weight(1f), showLabel = false)
         }
-        Text(
-            text = if (speedLimitKmh > 0) "$speedLimitKmh" else "OFF",
-            color = if (speedLimitKmh > 0) AMBER else MUTED_TEXT,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            style = TABULAR,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(64.dp),
-        )
-        StepperButton("+", sizes.stepperSize) {
-            onSpeedLimitChange(if (speedLimitKmh <= 0) TripSettings.MIN_SPEED_LIMIT_KMH else speedLimitKmh + step)
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                autoSwitch()
+                Spacer(Modifier.width(8.dp))
+                Text("Auto start / pause", color = WHITE, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+            SpeedLimitStepper(speedLimitKmh, onSpeedLimitAdjust, buttonHeight = sizes.stepperSize)
         }
     }
 }
 
+/** A prominent amber one-tap button: keeps the newest GPS position, without a dialog or a keyboard. */
 @Composable
-private fun StepperButton(label: String, size: Dp, onClick: () -> Unit) {
-    OutlinedButton(
+private fun RowScope.SaveLocationButton(onClick: () -> Unit, sizes: PanelSizes, weight: Float) {
+    val isCompact = sizes.tilesPerRow >= COMPACT_SIZES.tilesPerRow
+    Button(
         onClick = onClick,
-        modifier = Modifier.size(size),
-        shape = CircleShape,
-        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.weight(weight).height(sizes.buttonHeight),
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = AMBER, contentColor = AMOLED_BLACK),
     ) {
-        Text(label, color = WHITE, fontSize = 22.sp)
+        Text(
+            text = if (isCompact) "📍 SAVE\nLOCATION" else "📍  SAVE LOCATION",
+            fontSize = if (isCompact) 13.sp else sizes.buttonFont,
+            lineHeight = if (isCompact) 15.sp else sizes.buttonFont,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            letterSpacing = 0.5.sp,
+        )
     }
 }
 
@@ -493,6 +518,9 @@ private data class ZoneColumns(
 
 private val NARROW_WIDTH_THRESHOLD = 600.dp
 
+/** From this width (a tablet) screens use two panes. Phones keep a single column. */
+internal val WIDE_WIDTH = 840.dp
+
 private val REGULAR_ZONE_COLUMNS = ZoneColumns(
     labelWidth = 92.dp, labelFont = 16.sp, timeWidth = 108.dp, percentWidth = 64.dp,
     valueFont = 17.sp, headerFont = 15.sp, captionFont = 13.sp,
@@ -552,7 +580,7 @@ private fun MonoText(text: String, color: Color, size: TextUnit, modifier: Modif
 }
 
 /** Cool cyan for low speeds → amber → red for 100+. */
-private fun zoneColor(index: Int): Color = when {
+internal fun zoneColor(index: Int): Color = when {
     index == 0 -> MUTED_TEXT
     index <= 5 -> CYAN
     index <= 9 -> AMBER
@@ -564,88 +592,7 @@ private fun zoneColor(index: Int): Color = when {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun TripHistoryScreen(
-    trips: List<TripEntity>,
-    onBack: () -> Unit,
-    onExport: (TripEntity) -> Unit,
-    onDelete: (TripEntity) -> Unit,
-) {
-    var pendingDelete by remember { mutableStateOf<TripEntity?>(null) }
-
-    Column(Modifier.fillMaxSize().background(AMOLED_BLACK).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ DASHBOARD", color = CYAN, fontSize = 16.sp) }
-            Spacer(Modifier.width(16.dp))
-            Text("TRIP HISTORY", color = WHITE, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.weight(1f))
-            Text("${trips.size} trips", color = MUTED_TEXT, fontSize = 14.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        if (trips.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No saved trips yet. Stop a trip to save it here.", color = MUTED_TEXT, fontSize = 18.sp)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 440.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(trips, key = { it.id }) { trip ->
-                    TripCard(trip, onExport = { onExport(trip) }, onDelete = { pendingDelete = trip })
-                }
-            }
-        }
-    }
-
-    pendingDelete?.let { trip ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete this trip?") },
-            text = { Text("${TripCSVExporter.dateLabel(trip.startTimeMillis)} · ${String.format(Locale.US, "%.1f", trip.distanceKm())} km. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { pendingDelete = null; onDelete(trip) }) { Text("DELETE", color = ALERT_RED) } },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("CANCEL") } },
-            containerColor = PANEL_COLOR,
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TripCard(trip: TripEntity, onExport: () -> Unit, onDelete: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(16.dp)).background(PANEL_COLOR).padding(16.dp)) {
-        Text(TripCSVExporter.dateLabel(trip.startTimeMillis), color = WHITE, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        // Wraps onto two lines on a phone held upright.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HistoryStat("DISTANCE", String.format(Locale.US, "%.1f km", trip.distanceKm()), WHITE)
-            HistoryStat("TIME", formatHMS(trip.elapsedSeconds), WHITE)
-            HistoryStat("MOVING AVG", "${trip.movingAverageKmh.roundToInt()} km/h", CYAN)
-            HistoryStat("OVERALL", "${trip.overallAverageKmh.roundToInt()} km/h", CYAN)
-            HistoryStat("MAX", "${trip.maxSpeedKmh.roundToInt()} km/h", AMBER)
-        }
-        Spacer(Modifier.height(10.dp))
-        // Mini zone strip: share of the trip in each zone.
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(TRACK_COLOR)) {
-            for (index in 0 until SPEED_BUCKET_COUNT) {
-                val share = (trip.bucketPercent(index) / 100.0).toFloat()
-                if (share > 0f) Box(Modifier.weight(share).fillMaxHeight().background(zoneColor(index)))
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = onExport,
-                colors = ButtonDefaults.buttonColors(containerColor = CYAN, contentColor = AMOLED_BLACK),
-                shape = RoundedCornerShape(12.dp),
-            ) { Text("EXPORT TO CSV", fontWeight = FontWeight.Bold) }
-            OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(12.dp)) { Text("DELETE", color = ALERT_RED) }
-        }
-    }
-}
-
-@Composable
-private fun HistoryStat(label: String, value: String, color: Color) {
+internal fun HistoryStat(label: String, value: String, color: Color) {
     Column {
         Text(label, color = MUTED_TEXT, fontSize = 10.sp, letterSpacing = 1.sp)
         Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TABULAR)
@@ -681,7 +628,7 @@ private fun DashboardPreview() {
             speedLimitKmh = 100,
             isAutoMode = true,
             onStart = {}, onPause = {}, onResume = {}, onStop = {},
-            onSpeedLimitChange = {}, onAutoModeChange = {}, onOpenHistory = {},
+            onSpeedLimitAdjust = {}, onAutoModeChange = {}, onOpenHistory = {}, onSaveLocation = {},
         )
     }
 }

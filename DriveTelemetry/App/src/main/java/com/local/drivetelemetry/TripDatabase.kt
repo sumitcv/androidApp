@@ -8,6 +8,8 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -15,6 +17,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,6 +75,54 @@ data class TripEntity(
     }
 }
 
+/** A place the driver saved: where the car was left after a trip ([SpotKind.PARKING]) or a spot saved by hand. */
+@Entity(tableName = "saved_spots")
+data class SavedSpotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val label: String,
+    val note: String,
+    val latitude: Double,
+    val longitude: Double,
+    val altitudeMeters: Double?,
+    val accuracyMeters: Float?,
+    val timestampMillis: Long,
+    /** A pinned spot is never replaced or cleaned up automatically. */
+    val isPinned: Boolean,
+)
+
+/** One harsh braking, harsh acceleration or sharp turn during a saved trip. Deleted together with its trip. */
+@Entity(
+    tableName = "trip_events",
+    foreignKeys = [ForeignKey(entity = TripEntity::class, parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("tripId")],
+)
+data class TripEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: Long,
+    /** A [DrivingEventType] name. */
+    val type: String,
+    val timestampMillis: Long,
+    val speedKmh: Double,
+    val magnitudeMps2: Double,
+    val latitude: Double,
+    val longitude: Double,
+) {
+    fun eventType(): DrivingEventType? = DrivingEventType.entries.firstOrNull { it.name == type }
+
+    companion object {
+        fun from(event: DrivingEvent, tripId: Long) = TripEventEntity(
+            tripId = tripId,
+            type = event.type.name,
+            timestampMillis = event.wallMillis,
+            speedKmh = event.speedKmh,
+            magnitudeMps2 = event.magnitudeMps2,
+            latitude = event.latitude,
+            longitude = event.longitude,
+        )
+    }
+}
+
 class TripConverters {
     @TypeConverter
     fun fromDoubleList(values: List<Double>): String = values.joinToString(",")
@@ -98,18 +151,84 @@ interface TripDao {
     suspend fun delete(trip: TripEntity)
 }
 
+@Dao
+interface EventDao {
+    @Insert
+    suspend fun insertAll(events: List<TripEventEntity>)
+
+    @Query("SELECT * FROM trip_events ORDER BY timestampMillis ASC")
+    fun observeAll(): Flow<List<TripEventEntity>>
+
+    @Query("SELECT * FROM trip_events WHERE tripId = :tripId ORDER BY timestampMillis ASC")
+    suspend fun forTrip(tripId: Long): List<TripEventEntity>
+}
+
+@Dao
+interface SpotDao {
+    @Query("SELECT * FROM saved_spots ORDER BY timestampMillis DESC")
+    fun observeAll(): Flow<List<SavedSpotEntity>>
+
+    @Query("SELECT * FROM saved_spots WHERE id = :id")
+    suspend fun getById(id: Long): SavedSpotEntity?
+
+    @Insert
+    suspend fun insert(spot: SavedSpotEntity): Long
+
+    @Update
+    suspend fun update(spot: SavedSpotEntity)
+
+    @Query("DELETE FROM saved_spots WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Keeps the newest [keep] parking spots that are not pinned; pinned ones and hand-saved spots are never removed. */
+    @Query(
+        "DELETE FROM saved_spots WHERE kind = 'PARKING' AND isPinned = 0 AND id NOT IN " +
+            "(SELECT id FROM saved_spots WHERE kind = 'PARKING' AND isPinned = 0 ORDER BY timestampMillis DESC LIMIT :keep)",
+    )
+    suspend fun trimUnpinnedParking(keep: Int)
+}
+
 // ---------------------------------------------------------------------------------------------
 // Database
 // ---------------------------------------------------------------------------------------------
 
-@Database(entities = [TripEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [TripEntity::class, SavedSpotEntity::class, TripEventEntity::class],
+    version = 2,
+    exportSchema = true,
+)
 @TypeConverters(TripConverters::class)
 abstract class TripDatabase : RoomDatabase() {
 
     abstract fun tripDao(): TripDao
+    abstract fun eventDao(): EventDao
+    abstract fun spotDao(): SpotDao
 
     companion object {
         private const val DATABASE_NAME = "trips.db"
+
+        /**
+         * Version 1 to 2: adds the tables for saved spots and trip events. The trips table is not touched, so every
+         * saved trip survives the update. The statements are exactly what Room writes in schemas/.../2.json.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `saved_spots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `label` TEXT NOT NULL, `note` TEXT NOT NULL, `latitude` REAL NOT NULL, " +
+                        "`longitude` REAL NOT NULL, `altitudeMeters` REAL, `accuracyMeters` REAL, " +
+                        "`timestampMillis` INTEGER NOT NULL, `isPinned` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `trip_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`tripId` INTEGER NOT NULL, `type` TEXT NOT NULL, `timestampMillis` INTEGER NOT NULL, " +
+                        "`speedKmh` REAL NOT NULL, `magnitudeMps2` REAL NOT NULL, `latitude` REAL NOT NULL, " +
+                        "`longitude` REAL NOT NULL, FOREIGN KEY(`tripId`) REFERENCES `trips`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trip_events_tripId` ON `trip_events` (`tripId`)")
+            }
+        }
 
         @Volatile private var instance: TripDatabase? = null
 
@@ -119,6 +238,7 @@ abstract class TripDatabase : RoomDatabase() {
         fun get(context: Context): TripDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, DATABASE_NAME)
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { instance = it }
             }

@@ -1,7 +1,10 @@
 package com.local.drivetelemetry
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 import kotlin.math.asin
@@ -41,6 +44,8 @@ data class GPSFix(
     val speedMps: Float?,
     val altitudeMeters: Double?,
     val horizontalAccuracyMeters: Float?,
+    /** Direction of travel in degrees from north, or null if the fix has none (used to spot sharp turns). */
+    val bearingDegrees: Float? = null,
 )
 
 enum class TripState { IDLE, RUNNING, PAUSED }
@@ -338,6 +343,16 @@ object TelemetryHub {
     private val mutableSnapshot = MutableStateFlow(TelemetrySnapshot())
     val snapshot: StateFlow<TelemetrySnapshot> = mutableSnapshot.asStateFlow()
 
+    private val mutableLatestFix = MutableStateFlow<LatestFix?>(null)
+
+    /** The newest GPS position, so "Save Location" can save it in one tap. */
+    val latestFix: StateFlow<LatestFix?> = mutableLatestFix.asStateFlow()
+
+    private val mutableMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Short confirmations from the service, such as "Parking spot saved". */
+    val messages: SharedFlow<String> = mutableMessages.asSharedFlow()
+
     private val mutableIsServiceRunning = MutableStateFlow(false)
     val isServiceRunning: StateFlow<Boolean> = mutableIsServiceRunning.asStateFlow()
 
@@ -348,9 +363,20 @@ object TelemetryHub {
         mutableSnapshot.value = value
     }
 
+    fun publishFix(fix: LatestFix) {
+        mutableLatestFix.value = fix
+    }
+
+    fun postMessage(text: String) {
+        mutableMessages.tryEmit(text)
+    }
+
     fun setServiceRunning(isRunning: Boolean) {
         mutableIsServiceRunning.value = isRunning
-        if (!isRunning) mutableSnapshot.value = mutableSnapshot.value.copy(hasGPSFix = false, liveSpeedKmh = 0.0)
+        if (!isRunning) {
+            mutableSnapshot.value = mutableSnapshot.value.copy(hasGPSFix = false, liveSpeedKmh = 0.0)
+            mutableLatestFix.value = null
+        }
     }
 }
 
