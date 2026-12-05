@@ -23,6 +23,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key so `assembleRelease` gives an installable APK. Use your own keystore before publishing.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -50,6 +52,7 @@ dependencies {
     // Core / lifecycle
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.fragment:fragment:1.8.5") // newer Fragment, needed by the release lint check on registerForActivityResult
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
 
