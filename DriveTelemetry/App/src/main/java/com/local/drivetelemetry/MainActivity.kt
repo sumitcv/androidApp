@@ -1,8 +1,12 @@
 package com.local.drivetelemetry
 
 import android.Manifest
+import android.content.Intent
+import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +30,12 @@ private enum class AppScreen { DASHBOARD, HISTORY }
 
 class MainActivity : ComponentActivity() {
 
+    private var locationProblem by mutableStateOf(LocationProblem.NONE)
+    private var hasAskedForPermission = false
+
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        hasAskedForPermission = true
+        refreshLocationProblem()
         if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             pendingActionAfterPermission?.let { LocationTrackingService.send(this, it) }
         }
@@ -45,8 +54,40 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         TelemetryHub.isDashboardVisible = true
+        refreshLocationProblem()
         // Show live speed as soon as the dashboard is visible (GPS on, no trip yet).
         sendWithPermission(LocationTrackingService.ACTION_START_MONITORING)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The commuter may have just switched location on, or allowed precise location, in Settings.
+        refreshLocationProblem()
+    }
+
+    /** Works out why there would be no GPS position, so the dashboard can say it. */
+    private fun refreshLocationProblem() {
+        locationProblem = when {
+            !LocationTrackingService.hasLocationPermission(this) -> LocationProblem.PERMISSION
+            getSystemService(LocationManager::class.java)?.isLocationEnabled == false -> LocationProblem.SERVICES_OFF
+            else -> LocationProblem.NONE
+        }
+    }
+
+    private fun fixLocationProblem() {
+        when (locationProblem) {
+            LocationProblem.SERVICES_OFF -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            LocationProblem.PERMISSION -> {
+                // After "don't ask again" the system dialog no longer appears, so go to the app's settings instead.
+                val isBlocked = hasAskedForPermission && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+                if (isBlocked) {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                } else {
+                    sendWithPermission(LocationTrackingService.ACTION_START_MONITORING)
+                }
+            }
+            LocationProblem.NONE -> Unit
+        }
     }
 
     override fun onStop() {
@@ -102,6 +143,8 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             AppScreen.DASHBOARD -> DashboardScreen(
                 snapshot = snapshot,
+                locationProblem = locationProblem,
+                onFixLocationProblem = ::fixLocationProblem,
                 speedLimitKmh = speedLimitKmh,
                 isAutoMode = isAutoMode,
                 onStart = { sendWithPermission(LocationTrackingService.ACTION_START_TRIP) },

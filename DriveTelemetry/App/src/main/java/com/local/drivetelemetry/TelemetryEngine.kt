@@ -128,6 +128,7 @@ class TelemetryEngine(
     private var lastDistanceAnchor: GPSFix? = null
     private var lastSpeedKmh = 0.0
     private var stationarySeconds = 0.0
+    private var isSignalLost = false
 
     private var distanceMeters = 0.0
     private var elapsedSeconds = 0.0
@@ -180,6 +181,7 @@ class TelemetryEngine(
         val deltaSeconds = previous?.let { (fix.elapsedRealtimeMillis - it.elapsedRealtimeMillis) / 1000.0 } ?: 0.0
         if (deltaSeconds < 0) return snapshot // out-of-order fix: ignore
         lastFix = fix
+        isSignalLost = false
 
         val speedKmh = filteredSpeedKmh(fix, previous, deltaSeconds)
 
@@ -213,6 +215,16 @@ class TelemetryEngine(
 
     /** Re-publishes after a settings change (e.g. new speed limit) without waiting for a fix. */
     fun refresh(): TelemetrySnapshot = publish()
+
+    /**
+     * Called by the service when no fix has arrived for a few seconds. The dashboard then shows "no GPS" and a speed of 0
+     * instead of the last value, while the trip keeps its totals. The first new fix brings the signal back, and the
+     * gap is credited as before (to the last known speed zone, with the straight-line distance).
+     */
+    fun onSignalLost(): TelemetrySnapshot {
+        isSignalLost = true
+        return publish(null, 0.0)
+    }
 
     // ---- internals --------------------------------------------------------------------------
 
@@ -300,7 +312,7 @@ class TelemetryEngine(
             liveSpeedKmh = speedKmh,
             altitudeMeters = fix?.altitudeMeters ?: snapshot.altitudeMeters,
             accuracyMeters = fix?.horizontalAccuracyMeters ?: snapshot.accuracyMeters,
-            hasGPSFix = fix != null || snapshot.hasGPSFix,
+            hasGPSFix = fix != null || (snapshot.hasGPSFix && !isSignalLost),
             distanceMeters = distanceMeters,
             elapsedSeconds = elapsedSeconds,
             movingSeconds = movingSeconds,

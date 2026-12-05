@@ -107,6 +107,8 @@ fun DriveTelemetryTheme(content: @Composable () -> Unit) {
 @Composable
 fun DashboardScreen(
     snapshot: TelemetrySnapshot,
+    locationProblem: LocationProblem,
+    onFixLocationProblem: () -> Unit,
     speedLimitKmh: Int,
     isAutoMode: Boolean,
     onStart: () -> Unit,
@@ -125,6 +127,8 @@ fun DashboardScreen(
         val gaugePanel: @Composable (Modifier) -> Unit = { panelModifier ->
             LeftPanel(
                 snapshot = snapshot,
+                locationProblem = locationProblem,
+                onFixLocationProblem = onFixLocationProblem,
                 speedLimitKmh = speedLimitKmh,
                 isAutoMode = isAutoMode,
                 onStart = onStart,
@@ -171,6 +175,8 @@ fun DashboardScreen(
 @Composable
 private fun LeftPanel(
     snapshot: TelemetrySnapshot,
+    locationProblem: LocationProblem,
+    onFixLocationProblem: () -> Unit,
     speedLimitKmh: Int,
     isAutoMode: Boolean,
     onStart: () -> Unit,
@@ -198,6 +204,7 @@ private fun LeftPanel(
 
         Column(Modifier.fillMaxSize()) {
             StatusRow(snapshot, onOpenHistory)
+            LocationProblemBanner(locationProblem, onFixLocationProblem)
 
             // Huge speedometer takes all spare height. Unit sits beside the number (baseline-aligned)
             // so the digits can use the full height.
@@ -266,12 +273,38 @@ private val COMPACT_SIZES = PanelSizes(
     buttonHeight = 48.dp, buttonFont = 17.sp, stepperSize = 38.dp, gap = 6.dp,
 )
 
+/** Why the phone gives no position at all, so the dashboard can say it instead of just showing 0 km/h. */
+enum class LocationProblem { NONE, PERMISSION, SERVICES_OFF }
+
+@Composable
+private fun LocationProblemBanner(problem: LocationProblem, onFix: () -> Unit) {
+    if (problem == LocationProblem.NONE) return
+    val message = when (problem) {
+        LocationProblem.PERMISSION -> "Precise location is not allowed, so there is no speed."
+        LocationProblem.SERVICES_OFF -> "Location is switched off on this phone, so there is no speed."
+        LocationProblem.NONE -> ""
+    }
+    val action = if (problem == LocationProblem.PERMISSION) "ALLOW" else "TURN ON"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF3A2400))
+            .padding(start = 12.dp, top = 2.dp, bottom = 2.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(message, color = AMBER, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = onFix) { Text(action, color = CYAN, fontWeight = FontWeight.Bold) }
+    }
+}
+
 @Composable
 private fun StatusRow(snapshot: TelemetrySnapshot, onOpenHistory: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val accuracy = snapshot.accuracyMeters
         val (gpsColor, gpsText) = when {
-            !snapshot.hasGPSFix -> ALERT_RED to "NO GPS"
+            !snapshot.hasGPSFix -> ALERT_RED to "NO GPS SIGNAL"
             accuracy == null -> AMBER to "GPS"
             accuracy <= 10f -> SAFE_GREEN to "GPS ±${accuracy.roundToInt()} m"
             else -> AMBER to "GPS ±${accuracy.roundToInt()} m"
@@ -643,6 +676,8 @@ private fun DashboardPreview() {
                 currentBucket = 9,
                 speedLimitKmh = 100.0,
             ),
+            locationProblem = LocationProblem.NONE,
+            onFixLocationProblem = {},
             speedLimitKmh = 100,
             isAutoMode = true,
             onStart = {}, onPause = {}, onResume = {}, onStop = {},

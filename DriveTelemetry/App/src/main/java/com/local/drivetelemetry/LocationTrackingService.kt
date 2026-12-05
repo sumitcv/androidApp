@@ -21,11 +21,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -50,6 +52,10 @@ class LocationTrackingService : LifecycleService() {
         const val ACTION_STOP_IF_IDLE = "com.local.drivetelemetry.action.STOP_IF_IDLE"
 
         private const val GPS_INTERVAL_MS = 1000L
+        /** No fix for this long: the dashboard says "no GPS" and shows 0 km/h instead of an old speed. */
+        private const val SIGNAL_LOST_AFTER_MS = 5_000L
+        /** No fix for this long: the GPS request is thrown away and made again (it can silently die). */
+        private const val REREGISTER_AFTER_MS = 20_000L
         private const val NOTIFICATION_CHANNEL_ID = "tripTracking"
         private const val NOTIFICATION_ID = 1001
         private const val NOTIFICATION_THROTTLE_MS = 5_000L
@@ -81,6 +87,9 @@ class LocationTrackingService : LifecycleService() {
     private var toneGenerator: ToneGenerator? = null
 
     private var isReceivingUpdates = false
+    private var registeredAtMs = 0L
+    private var lastFixAtMs = 0L
+    private var lastReregisterAtMs = 0L
     private var isShuttingDown = false
     private var lastNotificationAtMs = 0L
     private var lastBeepAtMs = 0L
@@ -89,6 +98,11 @@ class LocationTrackingService : LifecycleService() {
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.locations.forEach(::onLocation)
+        }
+
+        override fun onLocationAvailability(availability: LocationAvailability) {
+            // The phone itself says there is no position (GPS off, no sky): do not keep showing the old one.
+            if (!availability.isLocationAvailable && engine.currentSnapshot.hasGPSFix) publish(engine.onSignalLost(), forceNotification = false)
         }
     }
 
@@ -108,6 +122,13 @@ class LocationTrackingService : LifecycleService() {
             }
         }
         engine.autoModeEnabled = settings.isAutoMode.value
+        // Watchdog: notices when fixes stop arriving, and makes the GPS request again if it has gone quiet.
+        lifecycleScope.launch {
+            while (true) {
+                delay(1_000L)
+                checkSignal()
+            }
+        }
         lifecycleScope.launch {
             // drop(1): react only to later changes, never during creation (before startForeground).
             settings.isAutoMode.drop(1).collect { isAuto ->
@@ -147,9 +168,11 @@ class LocationTrackingService : LifecycleService() {
             // ACTION_START_MONITORING, or null when the system restarts the service: just keep GPS on.
         }
 
-        startLocationUpdates()
+        ensureLocationUpdates()
         publish(engine.currentSnapshot, forceNotification = true)
-        return START_STICKY
+        // Not sticky: if the system kills the service and restarts it in the background, it gets no GPS and has lost the
+        // trip anyway. Opening the app starts it again properly, from the foreground.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -175,6 +198,32 @@ class LocationTrackingService : LifecycleService() {
             .build()
         fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         isReceivingUpdates = true
+        registeredAtMs = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * Starts GPS if it is not on. If it is "on" but nothing has arrived for a while, the old request is replaced: a service
+     * that lives for days (Auto mode) can be left holding a request that no longer delivers anything.
+     */
+    private fun ensureLocationUpdates() {
+        if (isReceivingUpdates && millisWithoutFix() >= SIGNAL_LOST_AFTER_MS) stopLocationUpdates()
+        startLocationUpdates()
+    }
+
+    private fun millisWithoutFix(): Long = SystemClock.elapsedRealtime() - maxOf(lastFixAtMs, registeredAtMs)
+
+    private fun checkSignal() {
+        if (!isReceivingUpdates || isShuttingDown) return
+        val silentMs = millisWithoutFix()
+        if (silentMs >= SIGNAL_LOST_AFTER_MS && engine.currentSnapshot.hasGPSFix) {
+            publish(engine.onSignalLost(), forceNotification = false)
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (silentMs >= REREGISTER_AFTER_MS && now - lastReregisterAtMs >= REREGISTER_AFTER_MS) {
+            lastReregisterAtMs = now
+            stopLocationUpdates()
+            if (hasLocationPermission(this)) startLocationUpdates()
+        }
     }
 
     private fun stopLocationUpdates() {
@@ -184,6 +233,7 @@ class LocationTrackingService : LifecycleService() {
     }
 
     private fun onLocation(location: Location) {
+        lastFixAtMs = SystemClock.elapsedRealtime()
         val fix = GPSFix(
             elapsedRealtimeMillis = location.elapsedRealtimeNanos / 1_000_000L,
             latitude = location.latitude,

@@ -98,4 +98,62 @@ class TelemetryEngineTest {
         assertEquals("01:02:05", formatHMS(3725.4))
         assertEquals("00:00:00", formatHMS(-3.0))
     }
+
+    // ---- GPS signal lost: never keep showing an old position or speed ------------------------
+
+    @Test
+    fun whenTheSignalIsLostTheDashboardShowsNoGpsAndZeroSpeedButKeepsTheTrip() {
+        val engine = TelemetryEngine { 0L }
+        engine.startTrip()
+        var lat = 0.0
+        engine.onFix(fix(0, lat, 65.0))
+        for (second in 1..5) {
+            lat += 18.06 / metersPerMicroDegreeLat // 65 km/h
+            engine.onFix(fix(second, lat, 65.0))
+        }
+        val before = engine.currentSnapshot
+        assertTrue(before.hasGPSFix)
+        assertEquals(65.0, before.liveSpeedKmh, 0.5)
+
+        val lost = engine.onSignalLost()
+        assertFalse(lost.hasGPSFix)
+        assertEquals(0.0, lost.liveSpeedKmh, 0.0)
+        assertEquals(before.distanceMeters, lost.distanceMeters, 1e-9) // the trip totals are untouched
+        assertEquals(before.elapsedSeconds, lost.elapsedSeconds, 1e-9)
+        assertEquals(TripState.RUNNING, lost.tripState)
+
+        // Other updates (a settings change) must not bring the old signal back.
+        assertFalse(engine.refresh().hasGPSFix)
+    }
+
+    @Test
+    fun theFirstFixAfterALostSignalBringsTheSignalBackAndTheGapStillCounts() {
+        val engine = TelemetryEngine { 0L }
+        engine.startTrip()
+        var lat = 0.0
+        engine.onFix(fix(0, lat, 65.0))
+        for (second in 1..5) {
+            lat += 18.06 / metersPerMicroDegreeLat
+            engine.onFix(fix(second, lat, 65.0))
+        }
+        engine.onSignalLost()
+
+        lat += 18.06 * 55 / metersPerMicroDegreeLat // 55 s in a tunnel at the same pace
+        val back = engine.onFix(fix(60, lat, 65.0))
+        assertTrue(back.hasGPSFix)
+        assertEquals(65.0, back.liveSpeedKmh, 0.5)
+        assertEquals(60.0, back.elapsedSeconds, 0.5) // 5 s driven + the 55 s gap
+        // The long gap was credited to the last known zone (60 to 70 km/h), not to standing still. 65 km/h sits inside the zone.
+        assertEquals(60.0, back.bucketSeconds[6], 0.5)
+        assertEquals(0.0, back.idleSeconds, 1e-9)
+    }
+
+    @Test
+    fun losingTheSignalBeforeAnyFixChangesNothing() {
+        val engine = TelemetryEngine { 0L }
+        val lost = engine.onSignalLost()
+        assertFalse(lost.hasGPSFix)
+        assertEquals(0.0, lost.liveSpeedKmh, 0.0)
+        assertTrue(engine.onFix(fix(0, 0.0, 0.0)).hasGPSFix)
+    }
 }
