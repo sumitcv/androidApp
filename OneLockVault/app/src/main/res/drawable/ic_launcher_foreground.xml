@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Shield spans x 28..80, y 24..87: inside the 72dp safe zone (18..90) of the 108dp viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- White shield border -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,24L80,34L80,55C80,70 69,80 54,87C39,80 28,70 28,55L28,34Z" />
+    <!-- Indigo shield face -->
+    <path
+        android:fillColor="#FF134E4A"
+        android:pathData="M54,29L75.5,37.2L75.5,55C75.5,67.5 66.5,76 54,82C41.5,76 32.5,67.5 32.5,55L32.5,37.2Z" />
+    <!-- Keyhole: round head + tapered slot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M47.5,52a6.5,6.5 0,1 0,13 0a6.5,6.5 0,1 0,-13 0ZM51.2,56L56.8,56L58.6,68L49.4,68Z" />
+</vector>
+
