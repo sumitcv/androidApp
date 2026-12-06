@@ -158,6 +158,7 @@ fun HomeScreen(viewModel: MainViewModel = viewModel()) {
                     locationIssue = state.locationIssue,
                     nowMillis = nowMillis,
                     onRefresh = {
+                        viewModel.refreshAllPinned()
                         if (hasLocationPermission(context)) {
                             viewModel.refreshHero()
                         } else {

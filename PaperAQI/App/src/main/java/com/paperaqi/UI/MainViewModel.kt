@@ -15,8 +15,10 @@ import com.paperaqi.Domain.PinnedCity
 import com.paperaqi.Domain.PinnedSort
 import com.paperaqi.Domain.SortField
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +57,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var heroJob: Job? = null
     private var searchJob: Job? = null
-    private val pinnedJobs = mutableMapOf<String, Job>()
+    private val pinnedJobs = mutableMapOf<String, Deferred<Boolean>>()
 
     init {
         viewModelScope.launch {
@@ -239,9 +241,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun launchPinnedRefresh(city: PinnedCity, silent: Boolean) {
-        if (pinnedJobs[city.id]?.isActive == true) return
-        pinnedJobs[city.id] = viewModelScope.launch {
+    /** Refreshes every pinned city in parallel and posts one summary if any of them failed. */
+    fun refreshAllPinned() {
+        val cities = _uiState.value.pinned
+        if (cities.isEmpty()) return
+        viewModelScope.launch {
+            val failedCount = cities.map { launchPinnedRefresh(it, silent = true) }.awaitAll().count { !it }
+            if (failedCount > 0) {
+                postMessage("Couldn't refresh $failedCount of ${cities.size} pinned cities — check your connection")
+            }
+        }
+    }
+
+    /** Returns the refresh in flight for [city] (reusing one already running); completes with true on success. */
+    private fun launchPinnedRefresh(city: PinnedCity, silent: Boolean): Deferred<Boolean> {
+        pinnedJobs[city.id]?.takeIf { it.isActive }?.let { return it }
+        val job = viewModelScope.async {
             _uiState.update { it.copy(refreshingIds = it.refreshingIds + city.id) }
             try {
                 val snapshot = repository.fetchSnapshot(city.latitude, city.longitude)
@@ -260,15 +275,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (!silent) postMessage("Couldn't refresh ${city.name}: ${errorText(e)}")
+                false
             } finally {
                 _uiState.update { it.copy(refreshingIds = it.refreshingIds - city.id) }
                 pinnedJobs.remove(city.id)
             }
         }
+        pinnedJobs[city.id] = job
+        return job
     }
 
     // ---------------- Messages ----------------
