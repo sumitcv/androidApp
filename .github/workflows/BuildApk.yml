@@ -1,7 +1,7 @@
 name: BuildApk
 
-# Builds every Android app in this repository (NammaMetroPlus, RFSignalMonitor, DriveTelemetry, OneLockVault and
-# SysMonitor), runs their unit tests
+# Builds every Android app in this repository (NammaMetroPlus, RFSignalMonitor, DriveTelemetry, PaperAQI,
+# OneLockVault and SysMonitor), runs their unit tests
 # and keeps the APK files. Start it by pushing to main, by opening a pull request, from the Actions tab
 # (Run workflow), or by pushing a tag that starts with v (for example v3.0), which also makes a Release.
 on:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [NammaMetroPlus, RFSignalMonitor, DriveTelemetry]
+        project: [NammaMetroPlus, RFSignalMonitor, DriveTelemetry, PaperAQI]
     defaults:
       run:
         working-directory: ${{ matrix.project }}
