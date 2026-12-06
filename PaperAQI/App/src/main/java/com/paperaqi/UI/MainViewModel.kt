@@ -5,12 +5,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.paperaqi.Data.AirWeatherRepository
 import com.paperaqi.Data.DataUnavailableException
+import com.paperaqi.Data.History.ExposureLogger
 import com.paperaqi.Data.LocationProvider
 import com.paperaqi.Data.NetworkModule
 import com.paperaqi.Data.PinnedCityStore
 import com.paperaqi.Domain.GeoPlace
 import com.paperaqi.Domain.HeroData
 import com.paperaqi.Domain.LocationIssue
+import com.paperaqi.Domain.LogSource
 import com.paperaqi.Domain.PinnedCity
 import com.paperaqi.Domain.PinnedSort
 import com.paperaqi.Domain.SortField
@@ -43,19 +45,27 @@ data class UIState(
     val refreshingIds: Set<String> = emptySet(),
     val searchQuery: String = "",
     val isSearching: Boolean = false,
-    val message: String? = null
-)
+    val message: String? = null,
+    /** Items in the current "refresh everything" pass (0 when none); drives the header progress bar. */
+    val syncTotal: Int = 0
+) {
+    /** Hero + pinned fetches still running, whoever started them. */
+    val pendingCount: Int get() = (if (isHeroLoading) 1 else 0) + refreshingIds.size
+    val isSyncing: Boolean get() = pendingCount > 0
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AirWeatherRepository(NetworkModule.openMeteoAPI)
     private val store = PinnedCityStore(application)
     private val locationProvider = LocationProvider(application)
+    private val exposureLogger = ExposureLogger(application)
 
     private val _uiState = MutableStateFlow(UIState())
     val uiState: StateFlow<UIState> = _uiState.asStateFlow()
 
     private var heroJob: Job? = null
+    private var syncJob: Job? = null
     private var searchJob: Job? = null
     private val pinnedJobs = mutableMapOf<String, Deferred<Boolean>>()
 
@@ -111,7 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshHero() {
+    fun refreshHero(isManual: Boolean = false) {
         if (heroJob?.isActive == true) return
         heroJob = viewModelScope.launch {
             _uiState.update { it.copy(isHeroLoading = true, heroError = null) }
@@ -146,6 +156,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(hero = hero, heroIsCached = false, locationIssue = null, heroError = null)
                 }
                 store.saveHeroCache(hero)
+                logExposure(hero, isManual)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -228,11 +239,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------------- Pinned table ----------------
 
-    fun refreshPinned(id: String) {
-        val city = _uiState.value.pinned.firstOrNull { it.id == id } ?: return
-        launchPinnedRefresh(city, silent = false)
-    }
-
     fun removePinned(id: String) {
         pinnedJobs.remove(id)?.cancel()
         _uiState.update { it.copy(refreshingIds = it.refreshingIds - id) }
@@ -241,15 +247,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Refreshes every pinned city in parallel and posts one summary if any of them failed. */
-    fun refreshAllPinned() {
+    /**
+     * The single global refresh: current GPS location (when permitted) and every pinned city, all in parallel.
+     * Progress shows in the header; failures are summarised in one message.
+     */
+    fun refreshAll(includeHero: Boolean) {
+        if (syncJob?.isActive == true) return
         val cities = _uiState.value.pinned
-        if (cities.isEmpty()) return
-        viewModelScope.launch {
-            val failedCount = cities.map { launchPinnedRefresh(it, silent = true) }.awaitAll().count { !it }
-            if (failedCount > 0) {
-                postMessage("Couldn't refresh $failedCount of ${cities.size} pinned cities — check your connection")
+        val total = cities.size + if (includeHero) 1 else 0
+        if (total == 0) return
+        syncJob = viewModelScope.launch {
+            _uiState.update { it.copy(syncTotal = total) }
+            try {
+                if (includeHero) refreshHero(isManual = true)
+                val failedCount = cities.map { launchPinnedRefresh(it, silent = true) }.awaitAll().count { !it }
+                heroJob?.join()
+                if (failedCount > 0) {
+                    postMessage("Couldn't refresh $failedCount of ${cities.size} pinned cities — check your connection")
+                }
+            } finally {
+                _uiState.update { it.copy(syncTotal = 0) }
             }
+        }
+    }
+
+    private suspend fun logExposure(hero: HeroData, isManual: Boolean) {
+        try {
+            val minGap = if (isManual) ExposureLogger.MANUAL_REFRESH_GAP_MS else ExposureLogger.APP_OPEN_GAP_MS
+            exposureLogger.log(hero, LogSource.APP, minGap)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // History is best-effort; a storage hiccup must never break the live dashboard.
         }
     }
 

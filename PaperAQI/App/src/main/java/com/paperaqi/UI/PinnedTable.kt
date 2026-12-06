@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -46,10 +47,11 @@ private const val AQI_WEIGHT = 0.75f
 private const val STATUS_WEIGHT = 0.95f
 private const val TEMP_WEIGHT = 0.65f
 private const val PM25_WEIGHT = 0.75f
-private val ACTION_CELL_WIDTH = 34.dp
+private val ACTION_CELL_WIDTH = 36.dp
+private const val REFRESHING_ALPHA = 0.4f
 private val ACTION_BUTTON_SIZE = 30.dp
 private val TABLE_SHAPE = RoundedCornerShape(8.dp)
-private val CHIP_SHAPE = RoundedCornerShape(3.dp)
+private val LEGEND_DOT_SHAPE = RoundedCornerShape(3.dp)
 
 @Composable
 fun PinnedTable(
@@ -57,7 +59,6 @@ fun PinnedTable(
     sort: PinnedSort,
     refreshingIds: Set<String>,
     onSortSelected: (SortField) -> Unit,
-    onRefresh: (String) -> Unit,
     onRemove: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -91,7 +92,6 @@ fun PinnedTable(
                     CityRow(
                         city = city,
                         isRefreshing = city.id in refreshingIds,
-                        onRefresh = { onRefresh(city.id) },
                         onRemove = { onRemove(city.id) }
                     )
                 }
@@ -166,7 +166,7 @@ private fun HeaderRow(sort: PinnedSort, isSortable: Boolean, onSortSelected: (So
         HeaderCell("STATUS", STATUS_WEIGHT, TextAlign.Center)
         HeaderCell("TEMP", TEMP_WEIGHT, TextAlign.Center, SortField.TEMP, sort, isSortable, onSortSelected)
         HeaderCell("PM2.5", PM25_WEIGHT, TextAlign.Center, SortField.PM25, sort, isSortable, onSortSelected)
-        Spacer(Modifier.width(ACTION_CELL_WIDTH * 2))
+        Spacer(Modifier.width(ACTION_CELL_WIDTH))
     }
 }
 
@@ -180,8 +180,9 @@ private fun RowScope.HeaderCell(
     isSortable: Boolean = false,
     onSortSelected: (SortField) -> Unit = {}
 ) {
-    val isActive = field != null && sort?.field == field
-    val label = if (isActive && sort != null) "$text${arrowFor(sort.isDescending)}" else text
+    val activeSort = sort?.takeIf { field != null && it.field == field }
+    val isActive = activeSort != null
+    val label = if (activeSort != null) "$text${arrowFor(activeSort.isDescending)}" else text
     val clickModifier = if (field != null && isSortable) {
         Modifier.clickable(role = Role.Button) { onSortSelected(field) }
     } else {
@@ -210,9 +211,10 @@ private fun RowScope.HeaderCell(
 private fun CityRow(
     city: PinnedCity,
     isRefreshing: Boolean,
-    onRefresh: () -> Unit,
     onRemove: () -> Unit
 ) {
+    // While a global sync is fetching this row, its values fade so stale numbers read as "updating".
+    val valueAlpha = if (isRefreshing) REFRESHING_ALPHA else 1f
     Row(
         Modifier
             .fillMaxWidth()
@@ -246,10 +248,10 @@ private fun CityRow(
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.weight(AQI_WEIGHT)
+            modifier = Modifier.weight(AQI_WEIGHT).alpha(valueAlpha)
         )
 
-        Box(Modifier.weight(STATUS_WEIGHT), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(STATUS_WEIGHT).alpha(valueAlpha), contentAlignment = Alignment.Center) {
             StatusChip(city.category)
         }
 
@@ -259,7 +261,7 @@ private fun CityRow(
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.weight(TEMP_WEIGHT)
+            modifier = Modifier.weight(TEMP_WEIGHT).alpha(valueAlpha)
         )
 
         Text(
@@ -268,18 +270,9 @@ private fun CityRow(
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.weight(PM25_WEIGHT)
+            modifier = Modifier.weight(PM25_WEIGHT).alpha(valueAlpha)
         )
 
-        Box(Modifier.width(ACTION_CELL_WIDTH), contentAlignment = Alignment.Center) {
-            GlyphButton(
-                glyph = "↻",
-                description = "Refresh ${city.name}",
-                onClick = onRefresh,
-                size = ACTION_BUTTON_SIZE,
-                isBusy = isRefreshing
-            )
-        }
         Box(Modifier.width(ACTION_CELL_WIDTH), contentAlignment = Alignment.Center) {
             GlyphButton(
                 glyph = "✕",
@@ -288,31 +281,6 @@ private fun CityRow(
                 size = ACTION_BUTTON_SIZE
             )
         }
-    }
-}
-
-/** Compact abbreviated CPCB status chip (GOOD / SAT / MOD / POOR / V.POOR / SEV). */
-@Composable
-private fun StatusChip(category: AQICategory?) {
-    val color = categoryColor(category)
-    Box(
-        modifier = Modifier
-            .widthIn(min = 40.dp)
-            .clip(CHIP_SHAPE)
-            .background(color.copy(alpha = 0.18f))
-            .border(1.dp, color, CHIP_SHAPE)
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = category?.shortLabel ?: "—",
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = PaperColors.INK_TEXT,
-            maxLines = 1,
-            softWrap = false
-        )
     }
 }
 
@@ -330,7 +298,7 @@ private fun StatusLegend(modifier: Modifier = Modifier) {
                 Box(
                     Modifier
                         .size(8.dp)
-                        .clip(CHIP_SHAPE)
+                        .clip(LEGEND_DOT_SHAPE)
                         .background(categoryColor(category))
                 )
                 Spacer(Modifier.width(4.dp))

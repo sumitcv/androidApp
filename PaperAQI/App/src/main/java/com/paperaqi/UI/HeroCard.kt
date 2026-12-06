@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,9 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +62,7 @@ fun HeroCard(
     locationIssue: LocationIssue?,
     nowMillis: Long,
     onRefresh: () -> Unit,
+    onOpenHistory: () -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
@@ -91,13 +88,8 @@ fun HeroCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            GlyphButton(
-                glyph = "↻",
-                description = "Refresh current location",
-                onClick = onRefresh,
-                size = 40.dp,
-                isBusy = isLoading
-            )
+            // With data, History sits next to the AQI badge; without it, keep it reachable up here.
+            if (hero == null) HistoryChip(onClick = onOpenHistory)
         }
 
         if (locationIssue != null) {
@@ -124,13 +116,13 @@ fun HeroCard(
                 )
             }
         } else {
-            HeroDetails(hero = hero, isCached = isCached, nowMillis = nowMillis)
+            HeroDetails(hero = hero, isCached = isCached, nowMillis = nowMillis, onOpenHistory = onOpenHistory)
         }
     }
 }
 
 @Composable
-private fun HeroDetails(hero: HeroData, isCached: Boolean, nowMillis: Long) {
+private fun HeroDetails(hero: HeroData, isCached: Boolean, nowMillis: Long, onOpenHistory: () -> Unit) {
     val snapshot = hero.snapshot
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(8.dp))
@@ -145,7 +137,11 @@ private fun HeroDetails(hero: HeroData, isCached: Boolean, nowMillis: Long) {
             )
             Text("CPCB AQI", style = LABEL_STYLE)
             Spacer(Modifier.height(6.dp))
-            StatusBadge(snapshot.category)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusBadge(snapshot.category)
+                Spacer(Modifier.width(8.dp))
+                HistoryChip(onClick = onOpenHistory)
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Dominant pollutant: ${snapshot.dominantPollutant.label}",
@@ -378,19 +374,6 @@ private fun LocationPrompt(
                 LocationIssue.UNAVAILABLE -> InkButton("Try again", onRetry)
             }
         }
-    }
-}
-
-@Composable
-private fun InkButton(text: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
-        border = BorderStroke(1.dp, PaperColors.INK_BORDER),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = PaperColors.INK_TEXT),
-        contentPadding = ButtonDefaults.ContentPadding
-    ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 

@@ -5,7 +5,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,4 +112,74 @@ private fun SpinningGlyph(glyph: String) {
         label = "spinAngle"
     )
     Text(glyph, fontSize = 17.sp, color = PaperColors.INK_MUTED, modifier = Modifier.rotate(angle))
+}
+
+/** Compact abbreviated CPCB status chip (GOOD / SAT / MOD / POOR / V.POOR / SEV). */
+@Composable
+fun StatusChip(category: AQICategory?, modifier: Modifier = Modifier) {
+    val color = categoryColor(category)
+    val shape = RoundedCornerShape(3.dp)
+    Box(
+        modifier = modifier
+            .widthIn(min = 40.dp)
+            .clip(shape)
+            .background(color.copy(alpha = 0.18f))
+            .border(1.dp, color, shape)
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = category?.shortLabel ?: "—",
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            color = PaperColors.INK_TEXT,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/** Ink-outlined text button used for prompts and actions. */
+@Composable
+fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, PaperColors.INK_BORDER),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = PaperColors.INK_TEXT),
+        contentPadding = ButtonDefaults.ContentPadding
+    ) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+}
+
+/** History badge on the hero card; opens the exposure history screen. */
+@Composable
+fun HistoryChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(4.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(PaperColors.PAPER_DEEP)
+            .border(1.dp, PaperColors.INK_BORDER, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Open exposure history" }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("◷", fontSize = 13.sp, color = PaperColors.INK_TEXT)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            "HISTORY",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = PaperColors.INK_TEXT,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(" ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PaperColors.INK_TEXT)
+    }
 }
