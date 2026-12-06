@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NutriGap emblem: a nutrition ring (Forest Green progress + Ochre Amber remainder)
+  with a timer crown on top and a leaf in the centre.
+  Everything sits inside the 66dp adaptive-icon safe zone (radius 33 around 54,54).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Timer crown -->
+    <path
+        android:fillColor="#B86B00"
+        android:pathData="M51.4,21.6h5.2a1.2,1.2 0,0 1,1.2 1.2v1.6a1.2,1.2 0,0 1,-1.2 1.2h-5.2a1.2,1.2 0,0 1,-1.2 -1.2v-1.6a1.2,1.2 0,0 1,1.2 -1.2z" />
+
+    <!-- Amber arc: 12 to 3 on the clock face -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B86B00"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M56.72,28.14A26,26 0,0 1,79.86 51.28" />
+
+    <!-- Green arc: the rest of the ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1F6E43"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M79.86,56.72A26,26 0,1 1,51.28 28.14" />
+
+    <!-- Leaf stem -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1F6E43"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M43.5,64.5L39.8,68.2" />
+
+    <!-- Leaf body -->
+    <path
+        android:fillColor="#1F6E43"
+        android:pathData="M42.5,65.5Q41.5,42.5 66,41.5Q66.5,65.5 42.5,65.5Z" />
+
+    <!-- Midrib and veins in paper colour -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F1EA"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M45.5,62.5L62.5,45.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F1EA"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M51,57L50.2,51.2M51,57L56.8,57.8M56.5,51.5L56,47.5M56.5,51.5L60.5,52" />
+
+    <!-- Amber timer pin at the centre -->
+    <path
+        android:fillColor="#B86B00"
+        android:pathData="M54,54m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+</vector>
