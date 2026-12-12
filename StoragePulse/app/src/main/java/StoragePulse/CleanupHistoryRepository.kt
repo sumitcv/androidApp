@@ -130,7 +130,7 @@ class CleanupHistoryRepository(context: Context) {
                 val type = CleanupType.entries.firstOrNull { it.name == obj.optString("type") } ?: continue
                 result.add(
                     CleanupLogEntry(
-                        id = obj.optString("id", index.toString()),
+                        id = obj.optString("id").ifBlank { "legacy_$index" },
                         timestampMillis = obj.optLong("t"),
                         type = type,
                         filesRemoved = obj.optInt("files"),
@@ -138,7 +138,7 @@ class CleanupHistoryRepository(context: Context) {
                     )
                 )
             }
-            result
+            result.distinctBy { it.id }
         } catch (e: JSONException) {
             emptyList()
         }

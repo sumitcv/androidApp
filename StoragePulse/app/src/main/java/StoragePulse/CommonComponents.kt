@@ -23,6 +23,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +95,36 @@ fun sectionHeader(
     }
 }
 
-/** A number with a smaller muted unit beside it, e.g. "42.10 GB". */
+/** Single-line text that never wraps; shrinks its font until it fits the available width. */
+@Composable
+fun fitText(
+    text: String,
+    baseSize: TextUnit,
+    modifier: Modifier = Modifier,
+    color: Color = PulseTheme.palette.textPrimary,
+    fontWeight: FontWeight = FontWeight.Bold,
+    minSize: TextUnit = 12.sp,
+) {
+    var size by remember(text.length, baseSize) { mutableStateOf(baseSize) }
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontWeight = fontWeight,
+        fontSize = size,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        style = MaterialTheme.typography.headlineSmall,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && size.value > minSize.value) {
+                size = (size.value * 0.92f).sp
+            }
+        },
+    )
+}
+
+/** A number with a smaller muted unit beside it, e.g. "42.10 GB". The unit never wraps. */
 @Composable
 fun metricText(
     parts: ByteParts,
@@ -98,18 +132,19 @@ fun metricText(
     color: Color = PulseTheme.palette.textPrimary,
 ) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(
+        fitText(
             text = parts.value,
-            fontSize = valueSize,
-            fontWeight = FontWeight.Bold,
+            baseSize = valueSize,
+            modifier = Modifier.weight(1f, fill = false),
             color = color,
-            style = MaterialTheme.typography.headlineSmall,
         )
         Spacer(Modifier.width(4.dp))
         Text(
             text = parts.unit,
             style = MaterialTheme.typography.labelLarge,
             color = PulseTheme.palette.textMuted,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(bottom = 3.dp),
         )
     }
@@ -132,7 +167,14 @@ fun statTile(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Spacer(Modifier.size(8.dp).clip(CircleShape).background(accent))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textMuted)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textMuted,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         metricText(parts, valueSize = 22.sp)
     }

@@ -99,7 +99,7 @@ fun historyImpactScreen(vm: StoragePulseViewModel, modifier: Modifier = Modifier
                 }
             }
         } else {
-            items(newestFirst, key = { it.id }) { entry -> logRow(entry) }
+            items(newestFirst, key = { "log_${it.id}" }) { entry -> logRow(entry) }
         }
     }
 
@@ -162,12 +162,14 @@ private fun summaryCard(
     pulseCard(modifier = modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textMuted)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = accent, style = MaterialTheme.typography.headlineSmall)
+            fitText(value, 28.sp, Modifier.weight(1f, fill = false), accent)
             if (unit.isNotEmpty()) {
                 Text(
                     "  $unit",
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.padding(bottom = 3.dp),
                 )
             }

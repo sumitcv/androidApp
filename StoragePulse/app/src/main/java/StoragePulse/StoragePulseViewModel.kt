@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -85,6 +86,14 @@ class StoragePulseViewModel(application: Application) : AndroidViewModel(applica
     private var storageCleanJob: Job? = null
     private var ramCleanJob: Job? = null
 
+    init {
+        // Smart scan on launch: if folders were granted before, scan them without waiting for a tap.
+        viewModelScope.launch {
+            val saved = repository.folders.first()
+            if (saved.isNotEmpty()) startScan(saved.sorted(), announceProblems = false)
+        }
+    }
+
     // ---------------------------------------------------------------------------------------
     // Live telemetry (collected only while the UI is STARTED)
     // ---------------------------------------------------------------------------------------
@@ -129,6 +138,7 @@ class StoragePulseViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             withContext(Dispatchers.IO) { provider.persistFolder(uri) }
             repository.addFolder(uri.toString())
+            startScan(repository.folders.first().sorted(), announceProblems = true)
         }
     }
 
@@ -136,6 +146,15 @@ class StoragePulseViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             withContext(Dispatchers.IO) { provider.releaseFolder(Uri.parse(uri)) }
             repository.removeFolder(uri)
+            val remaining = repository.folders.first()
+            if (remaining.isEmpty()) {
+                scanJob?.cancel()
+                mutableState.update {
+                    it.copy(categories = emptyList(), hasScanned = false, scanning = false, lastStorageResult = null)
+                }
+            } else {
+                startScan(remaining.sorted(), announceProblems = false)
+            }
         }
     }
 
@@ -152,10 +171,17 @@ class StoragePulseViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun scanJunk() {
-        if (mutableState.value.scanning || mutableState.value.cleaning != null) return
-        val roots = folders.value.map { it.uri }
+        startScan(folders.value.map { it.uri }, announceProblems = true)
+    }
+
+    private fun startScan(roots: List<String>, announceProblems: Boolean) {
+        if (mutableState.value.cleaning != null) return
         if (roots.isEmpty()) {
-            mutableMessages.tryEmit("Add at least one folder to scan first.")
+            if (announceProblems) {
+                mutableMessages.tryEmit(
+                    "Tap a quick folder chip (Download, DCIM, Pictures, WhatsApp) or + Add folder to choose what to scan."
+                )
+            }
             return
         }
         scanJob?.cancel()
@@ -181,7 +207,7 @@ class StoragePulseViewModel(application: Application) : AndroidViewModel(applica
                     scanTruncated = result.truncated,
                 )
             }
-            if (result.entriesVisited == 0) {
+            if (result.entriesVisited == 0 && announceProblems) {
                 mutableMessages.tryEmit("Could not read the selected folders. Try adding them again.")
             }
         }

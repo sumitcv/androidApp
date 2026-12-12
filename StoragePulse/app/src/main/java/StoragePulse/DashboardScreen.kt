@@ -31,7 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
@@ -83,7 +85,7 @@ fun dashboardScreen(vm: StoragePulseViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
 
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    val folderPicker = rememberLauncherForActivityResult(OpenFolderWithHint()) { uri: Uri? ->
         if (uri != null) vm.addFolder(uri)
     }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
@@ -116,6 +118,7 @@ fun dashboardScreen(vm: StoragePulseViewModel, modifier: Modifier = Modifier) {
             onToggle = vm::toggleCategory,
             onScan = vm::scanJunk,
             onAddFolder = { folderPicker.launch(null) },
+            onQuickFolder = { quick -> folderPicker.launch(quick.initialUri()) },
             onRemoveFolder = vm::removeFolder,
             onCleanConfirmed = vm::cleanSelected,
         )
@@ -400,6 +403,7 @@ fun junkCleanerSection(
     onToggle: (JunkCategoryId) -> Unit,
     onScan: () -> Unit,
     onAddFolder: () -> Unit,
+    onQuickFolder: (QuickFolder) -> Unit,
     onRemoveFolder: (String) -> Unit,
     onCleanConfirmed: () -> Unit,
 ) {
@@ -421,8 +425,9 @@ fun junkCleanerSection(
         // Folder selection
         if (folders.isEmpty()) {
             Text(
-                "Pick the folders to scan, for example DCIM, Download subfolders, WhatsApp or Android/media. " +
-                    "Android does not allow selecting the whole storage root or Android/data.",
+                "Tap a chip below, then confirm \"Use this folder\" in the system picker (one confirmation is " +
+                    "required by Android). Granted folders are remembered and scanned automatically next time. " +
+                    "On Android 11+ the Download root itself can't be granted, so open a subfolder inside it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textMuted,
             )
@@ -455,6 +460,16 @@ fun junkCleanerSection(
             }
         }
 
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QuickFolder.entries.forEach { quick ->
+                val added = folders.any { isQuickFolderGranted(it.uri, quick) }
+                quickFolderChip(quick, added, enabled = !busy) { onQuickFolder(quick) }
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onAddFolder,
@@ -464,11 +479,11 @@ fun junkCleanerSection(
             ) {
                 Icon(Icons.Default.CreateNewFolder, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text("Add folder")
+                Text("+ Add folder")
             }
             Button(
                 onClick = onScan,
-                enabled = !busy && folders.isNotEmpty(),
+                enabled = !busy,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.secondary, contentColor = palette.onPrimary),
@@ -631,5 +646,28 @@ private fun junkCategoryRow(category: JunkCategory, enabled: Boolean, onToggle: 
                 textAlign = TextAlign.End,
             )
         }
+    }
+}
+
+@Composable
+private fun quickFolderChip(quick: QuickFolder, added: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val palette = PulseTheme.palette
+    val tint = if (added) palette.primary else palette.textPrimary
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (added) palette.primary.copy(alpha = 0.16f) else palette.background)
+            .clickable(enabled = enabled && !added, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = if (added) Icons.Default.Check else Icons.Default.Add,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(quick.label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, softWrap = false)
     }
 }
