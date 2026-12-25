@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HydroPulse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mist</item>
+        <item name="android:statusBarColor">@color/mist</item>
+        <item name="android:navigationBarColor">@color/mist</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <color name="mist">#F3F8FC</color>
+    <color name="water">#0A6CB4</color>
+</resources>
