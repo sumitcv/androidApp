@@ -47,7 +47,7 @@ abstract class EntryDao {
     }
 }
 
-@Database(entities = [EntryRecord::class], version = 1, exportSchema = false)
+@Database(entities = [EntryRecord::class], version = 1, exportSchema = true)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun entryDao(): EntryDao
 

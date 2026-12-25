@@ -74,7 +74,7 @@ class MainActivity : FragmentActivity() {
     // Launchers are registered once on the activity, so any code path can start them inside try/catch.
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         pickerOpen = false
-        uri?.let { writeBackup(it) }
+        if (uri != null) writeBackup(uri) else vm.discardNewPasswordBackup()
     }
     private val openLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pickerOpen = false
@@ -98,14 +98,17 @@ class MainActivity : FragmentActivity() {
         vm.activityPing = { resetIdleTimer() }
 
         setContent {
+            // Every text field in the app asks the keyboard not to learn what is typed (incognito typing).
             oneLockTheme {
-                val snackbar = remember { SnackbarHostState() }
-                LaunchedEffect(vm.message) {
-                    val text = vm.message ?: return@LaunchedEffect
-                    snackbar.showSnackbar(text)
-                    vm.message = null
+                noPersonalizedLearning {
+                    val snackbar = remember { SnackbarHostState() }
+                    LaunchedEffect(vm.message) {
+                        val text = vm.message ?: return@LaunchedEffect
+                        snackbar.showSnackbar(text)
+                        vm.message = null
+                    }
+                    appRoot(vm, this@MainActivity, snackbar, onExport = { startExport() }, onRestore = { startRestore() })
                 }
-                appRoot(vm, this@MainActivity, snackbar, onExport = { startExport() }, onRestore = { startRestore() })
             }
         }
     }
@@ -274,7 +277,7 @@ private fun appRoot(
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut(),
         ) {
-            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
+            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("copied • clears in ${vm.clipboardSeconds}s", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
                     TextButton(onClick = { vm.clearClipboardNow() }) { Text("clear now", color = MaterialTheme.colorScheme.inversePrimary) }
@@ -286,7 +289,7 @@ private fun appRoot(
             hostState = snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp, start = 12.dp, end = 12.dp),
         ) { data ->
-            Snackbar(data, shape = RoundedCornerShape(10.dp), containerColor = INK, contentColor = PAPER, actionColor = MaterialTheme.colorScheme.inversePrimary)
+            Snackbar(data, shape = SOFT_SHAPE, containerColor = INK, contentColor = CREAM, actionColor = MaterialTheme.colorScheme.inversePrimary)
         }
     }
 
@@ -317,7 +320,7 @@ private fun restoreDialog(vm: VaultViewModel) {
                     password, { password = it; vm.ping() }, label = { Text("Backup master password") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = SOFT_SHAPE, colors = softFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
                 restoreOption("Merge — add new and newer entries, keep the rest", mode == RestoreMode.MERGE) { mode = RestoreMode.MERGE }

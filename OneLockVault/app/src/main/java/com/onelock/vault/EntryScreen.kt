@@ -11,15 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -51,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 private val commonQuestions = listOf(
@@ -106,18 +103,18 @@ fun entryScreen(vm: VaultViewModel) {
                     if (ready) IconButton(onClick = { update { it.copy(pinned = !it.pinned) } }) {
                         Icon(
                             if (draft.pinned) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = "Pin to top",
-                            tint = if (draft.pinned) INK_BLUE else MaterialTheme.colorScheme.onSurface,
+                            tint = if (draft.pinned) ORANGE else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 },
             )
         },
         bottomBar = {
-            if (ready) Surface(color = MaterialTheme.colorScheme.background, border = paperBorder()) {
+            if (ready) Surface(color = MaterialTheme.colorScheme.background, border = softBorder()) {
                 Button(
                     onClick = { vm.saveEntry(draft) },
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = SOFT_SHAPE,
                 ) { Text(if (vm.isNewEntry) "Save" else "Save changes", modifier = Modifier.padding(vertical = 4.dp)) }
             }
         },
@@ -127,20 +124,21 @@ fun entryScreen(vm: VaultViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // ---- 1. category first
-            sectionCard("Category", icon = categoryIcon(draft.category)) {
+            sectionCard("Category", emoji = categoryEmoji(draft.category)) {
                 ExposedDropdownMenuBox(expanded = categoryMenu, onExpandedChange = { categoryMenu = it }) {
                     OutlinedTextField(
                         value = if (categoryPicked) draft.category.label else "", onValueChange = {}, readOnly = true,
                         placeholder = { Text("Select a category") }, label = { Text("Category") },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SOFT_SHAPE,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryMenu) },
+                        colors = softFieldColors(),
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                     )
                     ExposedDropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                         Category.entries.forEach { c ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(c.label) },
-                                leadingIcon = { Icon(categoryIcon(c), contentDescription = null) },
+                                leadingIcon = { Text(categoryEmoji(c)) },
                                 onClick = { update { it.copy(category = c) }; categoryPicked = true; categoryMenu = false },
                             )
                         }
@@ -151,13 +149,13 @@ fun entryScreen(vm: VaultViewModel) {
             // ---- 2. only the essential fields for that category
             if (categoryPicked) {
                 when (draft.category) {
-                    Category.EMAIL -> sectionCard("Email", icon = categoryIcon(Category.EMAIL)) {
-                        monoField("Email Address", draft.username, { v -> update { it.copy(username = v) } })
+                    Category.EMAIL -> sectionCard("Email", emoji = categoryEmoji(Category.EMAIL)) {
+                        monoField("Email Address", draft.username, { v -> update { it.copy(username = v) } }, keyboardType = KeyboardType.Email)
                         passwordInput("Password", draft.password, { v -> update { it.copy(password = v) } }, vm, ::passwordGenerator)
                     }
 
                     Category.WEBSITE_APP -> {
-                        sectionCard("This entry is for", icon = Icons.Default.Public) {
+                        sectionCard("This entry is for", emoji = "🌐") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 AccessKind.entries.forEach { k ->
                                     FilterChip(
@@ -173,18 +171,18 @@ fun entryScreen(vm: VaultViewModel) {
                                 sectionCard("Title") {
                                     monoField("Title", draft.title, { v -> update { it.copy(title = v) } }, placeholder = "e.g. Amazon")
                                 }
-                                sectionCard("Website", icon = Icons.Default.Public) {
-                                    monoField("URL", draft.webURL, { v -> update { it.copy(webURL = v) } })
+                                sectionCard("Website", emoji = "🌐") {
+                                    monoField("URL", draft.webURL, { v -> update { it.copy(webURL = v) } }, keyboardType = KeyboardType.Uri)
                                     monoField("Username", draft.username, { v -> update { it.copy(username = v) } })
                                     passwordInput("Password", draft.password, { v -> update { it.copy(password = v) } }, vm, ::passwordGenerator)
                                 }
-                                sectionCard("App", icon = Icons.Default.Smartphone) {
+                                sectionCard("App", emoji = "📱") {
                                     monoField("App Name", draft.appName, { v -> update { it.copy(appName = v) } })
                                     monoField("User ID", draft.appUsername, { v -> update { it.copy(appUsername = v) } })
                                     passwordInput("Password", draft.appPassword, { v -> update { it.copy(appPassword = v) } }, vm, ::passwordGenerator)
                                 }
                             } else {
-                                sectionCard(draft.accessKind.label, icon = if (draft.accessKind == AccessKind.APP) Icons.Default.Smartphone else Icons.Default.Public) {
+                                sectionCard(draft.accessKind.label, emoji = if (draft.accessKind == AccessKind.APP) "📱" else "🌐") {
                                     monoField(FieldLabels.titleLabel(draft.category, draft.accessKind), draft.title, { v -> update { it.copy(title = v) } })
                                     monoField(FieldLabels.userLabel(draft.category, draft.accessKind), draft.username, { v -> update { it.copy(username = v) } })
                                     passwordInput("Password", draft.password, { v -> update { it.copy(password = v) } }, vm, ::passwordGenerator)
@@ -193,7 +191,7 @@ fun entryScreen(vm: VaultViewModel) {
                         }
                     }
 
-                    else -> sectionCard(draft.category.label, icon = categoryIcon(draft.category)) {
+                    else -> sectionCard(draft.category.label, emoji = categoryEmoji(draft.category)) {
                         monoField(FieldLabels.titleLabel(draft.category, draft.accessKind), draft.title, { v -> update { it.copy(title = v) } })
                         monoField(FieldLabels.userLabel(draft.category, draft.accessKind), draft.username, { v -> update { it.copy(username = v) } })
                         passwordInput("Password", draft.password, { v -> update { it.copy(password = v) } }, vm, ::passwordGenerator)
@@ -204,7 +202,7 @@ fun entryScreen(vm: VaultViewModel) {
             if (ready) {
                 // ---- 3. extras the user chose to add
                 if (draft.extras.isNotEmpty()) {
-                    sectionCard("More credentials", icon = Icons.Default.Key) {
+                    sectionCard("More credentials", emoji = "🔐") {
                         draft.extras.forEach { extra ->
                             key(extra.uid) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -214,7 +212,8 @@ fun entryScreen(vm: VaultViewModel) {
                                             { v -> update { e -> e.copy(extras = e.extras.map { if (it.uid == extra.uid) it.copy(label = v) else it }) } },
                                             label = { Text(if (extra.type == ExtraType.QA) "Question" else "Label") },
                                             placeholder = { Text(if (extra.type == ExtraType.QA) "Type your question" else "e.g. Card PIN") },
-                                            shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f),
+                                            shape = SOFT_SHAPE, colors = softFieldColors(), keyboardOptions = privateKeyboard(),
+                                            modifier = Modifier.weight(1f),
                                         )
                                         IconButton(onClick = { update { e -> e.copy(extras = e.extras.filter { it.uid != extra.uid }) } }) {
                                             Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
@@ -239,7 +238,7 @@ fun entryScreen(vm: VaultViewModel) {
                 }
 
                 OutlinedButton(
-                    onClick = { showAddSheet = true }, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
+                    onClick = { showAddSheet = true }, shape = SOFT_SHAPE, modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("  Add More Credential")
@@ -294,7 +293,7 @@ private fun addCredentialSheet(onPick: (Extra) -> Unit, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickingQuestion by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = PAPER_SURFACE) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = CARD_WHITE) {
         Column(
             Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()
                 .verticalScroll(rememberScrollState()),
