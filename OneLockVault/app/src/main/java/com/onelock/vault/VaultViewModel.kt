@@ -25,13 +25,15 @@ enum class RestoreMode { MERGE, REPLACE }
 
 class VaultViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = SettingsStore(app)
-    private val dao = VaultDatabase.get(app).entryDao()
+    private val repository = VaultRepository(VaultDatabase.get(app).entryDao())
     private val clipboard = app.getSystemService(ClipboardManager::class.java)
     val biometric = BiometricHelper(app)
 
     /** The 256-bit master key lives only here, and only while unlocked. */
     private var sessionKey: ByteArray? = null
     private var clipboardJob: Job? = null
+    /** Records the current key could not open; a password change would drop them, so it is refused. */
+    private var damagedRecords = 0
 
     /** Set by MainActivity so typing in the editor also resets the idle auto-lock timer. */
     var activityPing: (() -> Unit)? = null
@@ -91,11 +93,17 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             busy = true
             try {
-                val key = withContext(Dispatchers.Default) { CryptoManager.deriveKey(chars, salt, settings.iterations) }
+                var key = withContext(Dispatchers.Default) { CryptoManager.deriveKey(chars, salt, settings.iterations) }
                 if (!CryptoManager.verify(key, verifier)) {
                     key.fill(0)
-                    registerFailure()
-                    return@launch
+                    // A master password change may have stopped after the records were re-encrypted.
+                    val pendingKey = pendingKeyFor(chars)
+                    if (pendingKey == null) {
+                        registerFailure()
+                        return@launch
+                    }
+                    settings.promotePendingVaultParams()
+                    key = pendingKey
                 }
                 resetFailures()
                 openSession(key)
@@ -112,7 +120,12 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         biometric.unlock(activity, { key ->
             viewModelScope.launch {
                 val verifier = settings.verifier
+                val pendingVerifier = settings.pendingVerifier
                 if (verifier != null && CryptoManager.verify(key, verifier)) {
+                    resetFailures()
+                    openSession(key)
+                } else if (pendingVerifier != null && CryptoManager.verify(key, pendingVerifier)) {
+                    settings.promotePendingVaultParams()
                     resetFailures()
                     openSession(key)
                 } else {
@@ -122,7 +135,20 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                     message = "Biometric unlock is no longer valid. Use your master password."
                 }
             }
-        }, { error -> if (error != null) message = error })
+        }, { error ->
+            biometricEnabled = biometric.isEnrolled // the helper may have removed an invalidated key
+            if (error != null) message = error
+        })
+    }
+
+    /** Key for the new password of an unfinished master password change, or null if it does not match. */
+    private suspend fun pendingKeyFor(chars: CharArray): ByteArray? {
+        val salt = settings.pendingSalt ?: return null
+        val verifier = settings.pendingVerifier ?: return null
+        val key = withContext(Dispatchers.Default) { CryptoManager.deriveKey(chars, salt, settings.pendingIterations) }
+        if (CryptoManager.verify(key, verifier)) return key
+        key.fill(0)
+        return null
     }
 
     private fun resetFailures() { settings.failedAttempts = 0; failedAttempts = 0 }
@@ -143,7 +169,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun wipeAll() {
         lock()
-        withContext(Dispatchers.IO) { dao.deleteAll() }
+        repository.wipe()
         biometric.disable()
         settings.clearAll()
         vaultExists = false
@@ -155,22 +181,21 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun openSession(key: ByteArray) {
-        val records = withContext(Dispatchers.IO) { dao.getAll() }
-        var damaged = 0
-        val decoded = withContext(Dispatchers.Default) {
-            records.mapNotNull { record ->
-                try {
-                    entryFromJSON(org.json.JSONObject(String(CryptoManager.open(key, record.payload, record.entryID.toByteArray()), Charsets.UTF_8)))
-                } catch (e: Exception) {
-                    damaged++
-                    null
-                }
+        val loaded = repository.loadAll(key)
+        sessionKey = key
+        damagedRecords = loaded.damaged
+        replaceEntries(loaded.entries)
+        screen = Screen.HOME
+        ping() // start the idle auto-lock timer right away, not only after the next touch
+        if (settings.hasPendingVaultParams) {
+            if (loaded.damaged == 0) {
+                settings.clearPendingVaultParams() // the change stopped before touching any record
+            } else {
+                message = "A master password change did not finish. Lock the vault and unlock with your NEW password."
+                return
             }
         }
-        sessionKey = key
-        replaceEntries(decoded)
-        screen = Screen.HOME
-        if (damaged > 0) message = "$damaged damaged record(s) could not be read"
+        if (loaded.damaged > 0) message = "${loaded.damaged} damaged record(s) could not be read"
     }
 
     fun lock() {
@@ -185,6 +210,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         categoryFilter = null
         attentionOnly = false
         pendingBackup = null
+        newPasswordBackup = null
         offerBiometric = false
         biometricAutoPromptDone = false
         screen = Screen.UNLOCK
@@ -209,11 +235,6 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun openSettings() { screen = Screen.SETTINGS }
     fun closeSettings() { screen = Screen.HOME }
-
-    private fun encryptRecord(key: ByteArray, entry: Entry): EntryRecord = EntryRecord(
-        entry.entryID, entry.updatedAt,
-        CryptoManager.seal(key, entry.toJSON().toString().toByteArray(Charsets.UTF_8), entry.entryID.toByteArray()),
-    )
 
     private fun markChanged() {
         settings.hasUnsavedBackupChanges = true
@@ -270,10 +291,9 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun persist(saved: Entry, key: ByteArray) {
-        val record = encryptRecord(key, saved)
         replaceEntries(entries.filter { it.entryID != saved.entryID } + saved)
         markChanged()
-        viewModelScope.launch(Dispatchers.IO) { dao.upsert(record) }
+        repository.save(key, saved) { message = "Could not save \"${saved.title}\". Check free storage and try again." }
     }
 
     fun togglePin(entry: Entry) {
@@ -287,13 +307,50 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         editing = null
         viewingID = null
         screen = Screen.HOME
-        viewModelScope.launch(Dispatchers.IO) { dao.delete(entryID) }
+        repository.delete(entryID) { message = "Could not delete. Check free storage and try again." }
     }
 
     // ------------------------------------------------------------------ backup / restore
 
     /** Encrypted .onelock bytes for the SAF export, or null if locked. */
+    /** A backup encrypted with a different password, waiting for the file picker; used once, then dropped. */
+    private var newPasswordBackup: ByteArray? = null
+
+    /**
+     * Builds a backup that opens with [password] instead of the vault's master password (fresh salt, full
+     * PBKDF2 strength). The vault itself is unchanged. Useful when the master password is forgotten but
+     * the vault is still unlocked by biometrics. [onReady] then starts the normal export.
+     */
+    fun prepareBackupWithNewPassword(password: String, confirm: String, onReady: () -> Unit) {
+        if (sessionKey == null) return
+        if (password.length < MIN_PASSWORD_LENGTH) { message = "Use at least $MIN_PASSWORD_LENGTH characters"; return }
+        if (password != confirm) { message = "Passwords do not match"; return }
+        val snapshot = entries
+        val chars = password.toCharArray()
+        viewModelScope.launch {
+            busy = true
+            try {
+                val salt = CryptoManager.newSalt()
+                newPasswordBackup = withContext(Dispatchers.Default) {
+                    val newKey = CryptoManager.deriveKey(chars, salt, CryptoManager.PBKDF2_ITERATIONS)
+                    try {
+                        BackupManager.build(snapshot, newKey, salt, CryptoManager.PBKDF2_ITERATIONS)
+                    } finally {
+                        newKey.fill(0)
+                    }
+                }
+                onReady()
+            } finally {
+                chars.fill('\u0000')
+                busy = false
+            }
+        }
+    }
+
+    fun discardNewPasswordBackup() { newPasswordBackup = null }
+
     fun buildBackup(): ByteArray? {
+        newPasswordBackup?.let { newPasswordBackup = null; return if (sessionKey != null) it else null }
         val key = sessionKey ?: return null
         val salt = settings.salt ?: return null
         return BackupManager.build(entries, key, salt, settings.iterations)
@@ -314,10 +371,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                 val incoming = withContext(Dispatchers.Default) { BackupManager.read(blob, chars) }
                 val key = sessionKey ?: return@launch
                 val toWrite = if (mode == RestoreMode.REPLACE) incoming else BackupManager.newerOnly(entries, incoming)
-                val records = toWrite.map { encryptRecord(key, it) }
-                withContext(Dispatchers.IO) {
-                    if (mode == RestoreMode.REPLACE) dao.replaceAll(records) else dao.upsertAll(records)
-                }
+                repository.storeRestored(key, toWrite, mode)
                 replaceEntries(
                     if (mode == RestoreMode.REPLACE) incoming
                     else entries.filter { e -> toWrite.none { it.entryID == e.entryID } } + toWrite
@@ -349,6 +403,57 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         biometric.enroll(activity, key) { ok ->
             biometricEnabled = ok
             message = if (ok) "Biometric unlock enabled" else "Biometric unlock was not enabled"
+        }
+    }
+
+    /**
+     * Sets a new master password without asking for the old one: the vault is already unlocked (for
+     * example by fingerprint), so the current key can re-encrypt every record. Steps, each recoverable:
+     * save the new parameters as pending -> rewrite all records in one transaction -> make pending active.
+     * Fingerprint unlock held the old key, so it is set up again for the new one.
+     */
+    fun changeMasterPassword(activity: FragmentActivity, password: String, confirm: String, onDone: () -> Unit) {
+        val oldKey = sessionKey ?: return
+        if (password.length < MIN_PASSWORD_LENGTH) { message = "Use at least $MIN_PASSWORD_LENGTH characters"; return }
+        if (password != confirm) { message = "Passwords do not match"; return }
+        if (damagedRecords > 0) { message = "Some records could not be read, so the master password was not changed."; return }
+        val snapshot = entries
+        val chars = password.toCharArray()
+        viewModelScope.launch {
+            busy = true
+            var recordsRewritten = false
+            try {
+                val salt = CryptoManager.newSalt()
+                val newKey = withContext(Dispatchers.Default) { CryptoManager.deriveKey(chars, salt, CryptoManager.PBKDF2_ITERATIONS) }
+                if (!settings.savePendingVaultParams(salt, CryptoManager.PBKDF2_ITERATIONS, CryptoManager.makeVerifier(newKey))) {
+                    throw IllegalStateException("settings not saved")
+                }
+                repository.storeRestored(newKey, snapshot, RestoreMode.REPLACE)
+                recordsRewritten = true
+                if (!settings.promotePendingVaultParams()) throw IllegalStateException("settings not promoted")
+                sessionKey = newKey
+                oldKey.fill(0)
+                markChanged() // older backups still open only with the old password
+                val hadBiometric = biometric.isEnrolled
+                biometric.disable()
+                biometricEnabled = false
+                message = "Master password changed"
+                onDone()
+                if (hadBiometric && biometric.isAvailable) enableBiometric(activity)
+            } catch (e: Exception) {
+                if (recordsRewritten) {
+                    // Records now use the new key: lock so nothing more is written with the old one.
+                    onDone()
+                    lock()
+                    message = "The change did not finish. Unlock with your NEW password."
+                } else {
+                    settings.clearPendingVaultParams()
+                    message = "Could not change the master password. Nothing was changed."
+                }
+            } finally {
+                chars.fill('\u0000')
+                busy = false
+            }
         }
     }
 

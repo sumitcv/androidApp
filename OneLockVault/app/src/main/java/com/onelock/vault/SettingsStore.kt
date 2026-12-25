@@ -21,6 +21,37 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    // ---- master password change, done in two steps so a crash midway can be recovered on the next unlock:
+    // 1. the new parameters are saved as "pending", 2. records are re-encrypted, 3. pending becomes active.
+
+    val pendingSalt: ByteArray? get() = prefs.getString(KEY_PENDING_SALT, null)?.let { Base64.decode(it, Base64.NO_WRAP) }
+    val pendingVerifier: ByteArray? get() = prefs.getString(KEY_PENDING_VERIFIER, null)?.let { Base64.decode(it, Base64.NO_WRAP) }
+    val pendingIterations: Int get() = prefs.getInt(KEY_PENDING_ITERATIONS, CryptoManager.PBKDF2_ITERATIONS)
+    val hasPendingVaultParams: Boolean get() = prefs.contains(KEY_PENDING_SALT)
+
+    /** Written synchronously: returns false if the file could not be saved. */
+    fun savePendingVaultParams(salt: ByteArray, iterations: Int, verifier: ByteArray): Boolean = prefs.edit()
+        .putString(KEY_PENDING_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+        .putString(KEY_PENDING_VERIFIER, Base64.encodeToString(verifier, Base64.NO_WRAP))
+        .putInt(KEY_PENDING_ITERATIONS, iterations)
+        .commit()
+
+    /** Makes the pending parameters the real ones in a single file write. */
+    fun promotePendingVaultParams(): Boolean {
+        val salt = prefs.getString(KEY_PENDING_SALT, null) ?: return false
+        val verifier = prefs.getString(KEY_PENDING_VERIFIER, null) ?: return false
+        return prefs.edit()
+            .putString(KEY_SALT, salt)
+            .putString(KEY_VERIFIER, verifier)
+            .putInt(KEY_ITERATIONS, pendingIterations)
+            .remove(KEY_PENDING_SALT).remove(KEY_PENDING_VERIFIER).remove(KEY_PENDING_ITERATIONS)
+            .commit()
+    }
+
+    fun clearPendingVaultParams() {
+        prefs.edit().remove(KEY_PENDING_SALT).remove(KEY_PENDING_VERIFIER).remove(KEY_PENDING_ITERATIONS).commit()
+    }
+
     var idleTimeoutMillis: Long
         get() = prefs.getLong(KEY_IDLE, DEFAULT_IDLE_MILLIS)
         set(value) = prefs.edit().putLong(KEY_IDLE, value).apply()
@@ -48,5 +79,8 @@ class SettingsStore(context: Context) {
         private const val KEY_WIPE = "wipeEnabled"
         private const val KEY_FAILED = "failedAttempts"
         private const val KEY_DIRTY = "hasUnsavedBackupChanges"
+        private const val KEY_PENDING_SALT = "pendingSalt"
+        private const val KEY_PENDING_VERIFIER = "pendingVerifier"
+        private const val KEY_PENDING_ITERATIONS = "pendingIterations"
     }
 }

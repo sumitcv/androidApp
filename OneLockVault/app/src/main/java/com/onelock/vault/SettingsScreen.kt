@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -31,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 
@@ -40,6 +44,8 @@ private val timeoutOptions = listOf(30_000L to "30 s", 60_000L to "60 s", 180_00
 @Composable
 fun settingsScreen(vm: VaultViewModel, activity: FragmentActivity, onExport: () -> Unit, onRestore: () -> Unit) {
     var confirmWipe by remember { mutableStateOf(false) }
+    var askNewBackupPassword by remember { mutableStateOf(false) }
+    var askNewMasterPassword by remember { mutableStateOf(false) }
     BackHandler { vm.closeSettings() }
 
     Scaffold(
@@ -77,6 +83,7 @@ fun settingsScreen(vm: VaultViewModel, activity: FragmentActivity, onExport: () 
                     "Wipe after 10 failed attempts", "Deletes all local data after 10 wrong master passwords in a row. Off by default.",
                     checked = vm.wipeEnabled, enabled = true,
                 ) { on -> if (on) confirmWipe = true else vm.changeWipeEnabled(false) }
+                OutlinedButton(onClick = { askNewMasterPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("Change master password") }
             }
 
             sectionCard("Backup & restore") {
@@ -86,12 +93,43 @@ fun settingsScreen(vm: VaultViewModel, activity: FragmentActivity, onExport: () 
                 )
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export encrypted backup (.onelock)") }
                 OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text("Restore from backup") }
+                TextButton(onClick = { askNewBackupPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("Export backup with a new password") }
                 Text(
                     "Backups are encrypted with your master password. Store them in Google Drive or Downloads; the app itself never goes online.",
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
         }
+    }
+
+    if (askNewBackupPassword) {
+        newPasswordDialog(
+            title = "Backup with a new password",
+            explanation = "The backup file will open with this password, for example in OneLock Vault 2. Your vault's master password does not change.",
+            passwordLabel = "New backup password",
+            confirmText = "Create backup",
+            busy = vm.busy,
+            onDismiss = { askNewBackupPassword = false },
+            onConfirm = { password, confirm ->
+                vm.prepareBackupWithNewPassword(password, confirm) { askNewBackupPassword = false; onExport() }
+            },
+        )
+    }
+
+    if (askNewMasterPassword) {
+        newPasswordDialog(
+            title = "Change master password",
+            explanation = "Your current password is not needed because the vault is already unlocked. Every credential is encrypted again with the new password. " +
+                "Old backups still open only with the old password, so export a new backup afterwards." +
+                if (vm.biometricEnabled) " Fingerprint unlock will be set up again for the new password." else "",
+            passwordLabel = "New master password",
+            confirmText = "Change password",
+            busy = vm.busy,
+            onDismiss = { askNewMasterPassword = false },
+            onConfirm = { password, confirm ->
+                vm.changeMasterPassword(activity, password, confirm) { askNewMasterPassword = false }
+            },
+        )
     }
 
     if (confirmWipe) {
@@ -115,4 +153,43 @@ private fun settingRow(title: String, subtitle: String, checked: Boolean, enable
         androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
+}
+
+/** Asks for a new password twice, with a strength meter; used for a new master password or a one-off backup password. */
+@Composable
+private fun newPasswordDialog(
+    title: String, explanation: String, passwordLabel: String, confirmText: String,
+    busy: Boolean, onDismiss: () -> Unit, onConfirm: (String, String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    explanation,
+                    style = MaterialTheme.typography.bodySmall, color = MUTED,
+                )
+                OutlinedTextField(
+                    password, { password = it }, label = { Text(passwordLabel) }, singleLine = true,
+                    shape = SOFT_SHAPE, colors = softFieldColors(), visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                )
+                strengthMeter(password)
+                OutlinedTextField(
+                    confirm, { confirm = it }, label = { Text("Confirm password") }, singleLine = true,
+                    shape = SOFT_SHAPE, colors = softFieldColors(), visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(password, confirm) }, enabled = password.isNotEmpty() && !busy) {
+                Text(if (busy) "Encrypting…" else confirmText)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
+    )
 }
