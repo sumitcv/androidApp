@@ -1,0 +1,7 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+# Names of the apps on one person's own phone
+*Private.txt

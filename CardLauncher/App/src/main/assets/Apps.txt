@@ -1,0 +1,76 @@
+com.amazon.avod.thirdpartyclient|Prime Video|Entertainment|4|4|
+com.android.chrome|Chrome|Social|10|1|
+com.android.settings|Settings|Tools|20|1|
+com.android.stk|SIM Toolkit|Utilities|19|7|
+com.android.vending|Play Store|Tools|19|3|
+com.anthropic.claude|Claude|Work|14|6|
+com.astrome.storagepulse|Storage Pulse|My apps|5|6|
+com.coloros.compass2|Compass|Tools|6|6|
+com.coloros.relax|Relax|Health|3|4|
+com.coloros.translate|Translate|Tools|4|6|
+com.coloros.video|Video|Entertainment|11|7|
+com.facebook.katana|Facebook|Social|6|2|
+com.flipkart.android|Flipkart|Shopping|1|1|
+com.google.android.apps.bard|Gemini|Work|16|1|
+com.google.android.apps.chromecast.app|Google Home|Home|2|6|
+com.google.android.apps.docs|Drive|Work|3|2|
+com.google.android.apps.dynamite|Google Chat|Work|4|5|
+com.google.android.apps.googleassistant|Assistant|Social|15|2|
+com.google.android.apps.labs.language.tailwind|NotebookLM|Work|19|2|
+com.google.android.apps.maps|Maps|Travel|0|2|
+com.google.android.apps.messaging|Messages|Social|1|1|
+com.google.android.apps.nbu.files|Files|Tools|18|3|
+com.google.android.apps.nbu.paisa.user|Google Pay|Banking|0|1|
+com.google.android.apps.photos|Photos|Entertainment|13|5|
+com.google.android.apps.subscriptions.red|Google One|Utilities|17|7|
+com.google.android.apps.tachyon|Meet|Social|9|3|
+com.google.android.apps.youtube.music|YouTube Music|Entertainment|1|6|YT Music
+com.google.android.calendar|Calendar|Utilities|12|2|
+com.google.android.contacts|Contacts|Utilities|14|7|
+com.google.android.dialer|Phone|Social|4|2|
+com.google.android.gm|Gmail|Work|0|0|
+com.google.android.googlequicksearchbox|Google|Social|14|5|
+com.google.android.videos|Google TV|Entertainment|10|7|
+com.google.android.youtube|YouTube|Entertainment|0|0|
+com.google.ar.lens|Lens|Tools|5|2|
+com.heytap.browser|Browser|Social|13|4|
+com.heytap.cloud|Cloud|Utilities|18|7|
+com.heytap.headset|HeyMelody|Health|4|0|
+com.hydropulse|Hydro Pulse|My apps|8|7|
+com.instagram.android|Instagram|Social|2|6|
+com.linkedin.android|LinkedIn|Work|2|6|
+com.local.nammametropulse.pro|Namma Metro Pulse Pro|My apps|6|3|Metro Pulse
+com.local.rfsignalmonitor|RF Signal Monitor|My apps|7|6|RF Signal
+com.local.sysmonitor|Sys Monitor|My apps|0|2|
+com.microsoft.emmx|Edge|Social|12|5|
+com.microsoft.office.outlook|Outlook|Work|1|5|
+com.microsoft.skydrive|OneDrive|Work|8|4|
+com.netflix.mediaclient|Netflix|Entertainment|2|2|
+com.novafile.app|NovaFile|My apps|3|4|
+com.nutrigap|NutriGap|My apps|9|2|
+com.onelock.vault|OneLock Vault|My apps|4|4|
+com.oneplus.calculator|Calculator|Tools|0|3|
+com.oneplus.deskclock|Clock|Utilities|11|4|
+com.oneplus.filemanager|File Manager|Tools|1|1|
+com.oneplus.gallery|Gallery|Entertainment|14|0|
+com.oneplus.mall|OnePlus Store|Shopping|8|3|
+com.oneplus.note|Notes|Work|10|1|
+com.oneplus.soundrecorder|Recorder|Tools|3|0|
+com.openai.chatgpt|ChatGPT|Work|15|3|
+com.oplus.aimemory|Mind Space|Utilities|23|4|
+com.oplus.camera|Camera|Tools|2|7|
+com.oplus.consumerIRApp|IR Remote|Tools|11|7|
+com.oplus.dialer|Dialer|Utilities|24|1|
+com.oplus.games|Games|Entertainment|15|5|
+com.oplus.phonemanager|Phone Manager|Tools|21|5|
+com.oplus.themestore|Theme Store|Tools|22|0|
+com.paperaqi|Paper AQI|My apps|1|5|
+com.twitter.android|X|Social|7|0|
+com.ubercab|Uber|Travel|1|7|
+com.whatsapp|WhatsApp|Social|0|2|
+com.whatsapp.w4b|WhatsApp Business|Social|5|4|WA Business
+in.amazon.mShop.android.shopping|Amazon|Shopping|0|3|
+in.startv.hotstar|Hotstar|Entertainment|3|5|
+net.oneplus.weather|Weather|Utilities|13|0|
+org.telegram.messenger|Telegram|Social|3|1|
+com.local.drivetelemetry|Drive Telemetry|My apps|11|5|Telemetry
