@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Emerald-cyan radar pulse rings, a sweep wedge and a location pin. Everything sits inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Radar sweep wedge -->
+    <path android:pathData="M54,54 L54,23 A31,31 0 0,1 80.85,38.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="54"
+                android:endX="70"
+                android:endY="26"
+                android:type="linear">
+                <item android:color="#0006B6D4" android:offset="0.0" />
+                <item android:color="#7306B6D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Outer pulse ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="2.2"
+        android:strokeAlpha="0.55"
+        android:pathData="M54,23 a31,31 0 1,1 0,62 a31,31 0 1,1 0,-62">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="23"
+                android:startY="85"
+                android:endX="85"
+                android:endY="23"
+                android:type="linear">
+                <item android:color="#10B981" android:offset="0.0" />
+                <item android:color="#06B6D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Middle pulse ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.9"
+        android:pathData="M54,32 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="32"
+                android:startY="76"
+                android:endX="76"
+                android:endY="32"
+                android:type="linear">
+                <item android:color="#10B981" android:offset="0.0" />
+                <item android:color="#06B6D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Radar blips -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M73,36 a2.4,2.4 0 1,1 0,4.8 a2.4,2.4 0 1,1 0,-4.8" />
+    <path
+        android:fillColor="#22D3EE"
+        android:fillAlpha="0.8"
+        android:pathData="M33,65 a1.8,1.8 0 1,1 0,3.6 a1.8,1.8 0 1,1 0,-3.6" />
+
+    <!-- Pin glow -->
+    <path
+        android:fillColor="#3310B981"
+        android:pathData="M54,35.5 c-6.9,0 -12.5,5.6 -12.5,12.5 c0,8.8 12.5,20.5 12.5,20.5 s12.5,-11.7 12.5,-20.5 c0,-6.9 -5.6,-12.5 -12.5,-12.5z" />
+
+    <!-- Location pin -->
+    <path android:pathData="M54,38 c-5.5,0 -10,4.5 -10,10 c0,7.5 10,18 10,18 s10,-10.5 10,-18 c0,-5.5 -4.5,-10 -10,-10z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="38"
+                android:endX="54"
+                android:endY="66"
+                android:type="linear">
+                <item android:color="#34D399" android:offset="0.0" />
+                <item android:color="#06B6D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M54,44 a4,4 0 1,1 0,8 a4,4 0 1,1 0,-8" />
+</vector>

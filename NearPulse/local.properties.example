@@ -1,0 +1,6 @@
+# Copy this file to local.properties and put the path of your Android SDK here.
+sdk.dir=C:/Users/YOUR_NAME/AppData/Local/Android/Sdk
+
+# Google Places API (New) key. Enable "Places API (New)" for it in Google Cloud Console.
+# If you restrict the key to Android apps, add package com.nearpulse.app with your debug/release SHA-1.
+PLACES_API_KEY=YOUR_PLACES_API_KEY
