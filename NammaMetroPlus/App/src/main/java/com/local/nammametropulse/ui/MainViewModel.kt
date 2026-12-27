@@ -227,6 +227,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             saved.origin, firstLeg.line, firstLeg.direction, ZonedDateTime.now(BENGALURU_ZONE), distance,
             settings.policyFor(saved.origin.code),
             offsetSeconds = offset.toLong(),
+            mustReach = firstLeg.alightingStop,
             speedMetersPerSecond = TravelSpeed.effectiveMetersPerSecond(settings.travelMode, speedTracker.current),
             gateBufferSeconds = settings.gateBufferSeconds,
         )

@@ -136,7 +136,7 @@ fun TimetableScreen(pro: ProUiState, onSetEndpoint: (String) -> Unit, onSyncNow:
                     Summary("Trains", "${rows.size}")
                 }
                 Text(
-                    "Times are when trains reach this station, from the typical BMRCL pattern. They are not live.",
+                    "Times are when trains reach this station, from the BMRCL timetable. They are not live and can be a few minutes off. \"to …\" marks a train that ends before the end of the line.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -156,7 +156,7 @@ fun TimetableScreen(pro: ProUiState, onSetEndpoint: (String) -> Unit, onSyncNow:
                                 color = if (row.isLast) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
                             ) {
                                 Text(
-                                    text = row.clock + if (row.isLast) " last" else "",
+                                    text = row.clock + (row.endsAt?.let { " to $it" } ?: "") + if (row.isLast) " last" else "",
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,

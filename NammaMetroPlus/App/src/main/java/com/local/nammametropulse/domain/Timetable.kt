@@ -1,8 +1,9 @@
 package com.local.nammametropulse.domain
 
-/** The three timetables BMRCL runs. Public holidays use [SUNDAY]. */
+/** The four timetables BMRCL runs. Public holidays use [SUNDAY]. */
 enum class DayKind(val label: String) {
-    WEEKDAY("Weekday"),
+    MONDAY("Monday"),
+    WEEKDAY("Tuesday to Friday"),
     SATURDAY("Saturday"),
     SUNDAY("Sunday / holiday"),
 }
@@ -21,8 +22,11 @@ data class HeadwayWindow(
 /** One day's timetable: the windows, and the minute (after midnight) the last train leaves the terminal. */
 data class DayTimetable(val windows: List<HeadwayWindow>, val lastDepartureMinute: Int)
 
-/** The timetable for all three day kinds, from the bundled JSON or from a server sync. */
-data class TimetableData(val days: Map<DayKind, DayTimetable>) {
+/**
+ * The timetable for all day kinds, from the bundled JSON or from a server sync. [trains] lists every train and is used
+ * when present; the headway windows in [days] are the estimate for a document without it.
+ */
+data class TimetableData(val days: Map<DayKind, DayTimetable>, val trains: TrainSchedule? = null) {
     fun forDay(kind: DayKind): DayTimetable = days[kind] ?: days.getValue(DayKind.WEEKDAY)
 }
 
@@ -76,10 +80,11 @@ object TimetableGenerator {
 
     fun validate(data: TimetableData): String? {
         for (kind in DayKind.entries) {
-            val day = data.days[kind] ?: return "${kind.label} timetable is missing"
+            // Monday may be left out: it then follows the weekday windows.
+            val day = data.days[kind] ?: if (kind == DayKind.MONDAY) continue else return "${kind.label} timetable is missing"
             validate(day)?.let { return "${kind.label}: $it" }
         }
-        return null
+        return data.trains?.validate()
     }
 
     private const val MAX_MINUTE = 1_560 // 02:00 the next morning
@@ -87,7 +92,7 @@ object TimetableGenerator {
     private const val MAX_HEADWAY = 60
 }
 
-/** The timetable that ships inside the app. It matches `assets/metro_data.json`, and a unit test keeps the two equal. */
+/** Headway windows for when no train list can be read. They match `assets/metro_data.json`, and a unit test keeps the two equal. */
 object TimetableDefaults {
 
     private fun minute(hour: Int, minute: Int = 0) = hour * 60 + minute
@@ -116,8 +121,8 @@ object TimetableDefaults {
     val fallback = TimetableData(mapOf(DayKind.WEEKDAY to weekday, DayKind.SATURDAY to weekday, DayKind.SUNDAY to sunday))
 }
 
-/** One row of the timetable viewer. */
-data class TimetableRow(val minuteOfDay: Int, val isFirst: Boolean, val isLast: Boolean) {
+/** One row of the timetable viewer. [endsAt] names the last stop of a train that does not run the whole line. */
+data class TimetableRow(val minuteOfDay: Int, val isFirst: Boolean, val isLast: Boolean, val endsAt: String? = null) {
     /** Hours and minutes as shown to the commuter; times after midnight are written as 24:xx, 25:xx. */
     val clock: String get() = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 }
@@ -127,6 +132,13 @@ object TimetableViewer {
 
     /** Train arrival times at [stop]: terminal departures plus the travel time to the station. */
     fun rows(network: MetroNetwork, data: TimetableData, stop: LineStop, direction: Direction, kind: DayKind): List<TimetableRow> {
+        data.trains?.let { trains ->
+            val calls = trains.calls(network.stationAt(stop).code, stop.line, direction, kind)
+            return calls.mapIndexed { index, call ->
+                val endsAt = call.endsAtCode?.let { network.station(it)?.name }
+                TimetableRow(call.secondOfDay / 60, index == 0, index == calls.lastIndex, endsAt)
+            }
+        }
         val offsetMinutes = network.offsetMinutes(stop, direction)
         val offsetSeconds = Math.round(offsetMinutes * 60)
         val departures = TimetableGenerator.departures(data.forDay(kind), network.isCoreStretch(stop))

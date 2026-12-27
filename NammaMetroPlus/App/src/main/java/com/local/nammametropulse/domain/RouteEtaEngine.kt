@@ -8,6 +8,7 @@ data class RouteLeg(val line: MetroLine, val direction: Direction, val stations:
     val boardingStation: MetroStation get() = stations.first()
     val alightingStation: MetroStation get() = stations.last()
     val towards: String get() = line.destination(direction)
+    val alightingStop: LineStop get() = alightingStation.stopOn(line)!!
 }
 
 /** A trip of one leg (same line) or two legs (changing at the shared interchange). */
@@ -135,7 +136,7 @@ class RouteEtaEngine(
                         val ready = arrival.plusSeconds(transferBufferSeconds.toLong())
                         val nextStop = station.stopOn(next.line)!!
                         // Only a train of the same service day counts; after the last train the next one is hours away.
-                        val snapshot = scheduleCalculator.snapshot(nextStop, next.direction, ready)
+                        val snapshot = scheduleCalculator.snapshot(nextStop, next.direction, ready, next.alightingStop)
                         val upcoming = snapshot.arrivals.firstOrNull()?.takeIf { snapshot.phase == ServicePhase.RUNNING }
                         val trainTime = upcoming?.time ?: ready.plusSeconds(FALLBACK_WAIT_SECONDS)
                         val waitSeconds = Duration.between(ready, trainTime).seconds.coerceAtLeast(0)

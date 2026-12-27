@@ -124,7 +124,8 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val MODE = stringPreferencesKey("switchMode")
         val TRANSFER_BUFFER = intPreferencesKey("transferBufferSeconds")
         val OVERRIDES = stringPreferencesKey("stationThresholdOverrides")
-        val STATION_OFFSETS = stringPreferencesKey("stationScheduleOffsets")
+        // A new key for the train-by-train timetable: offsets saved against the old estimate would make it wrong.
+        val STATION_OFFSETS = stringPreferencesKey("stationTrainOffsets")
         val DATA_ENDPOINT = stringPreferencesKey("dataEndpointUrl")
         val LAST_SYNC_MILLIS = longPreferencesKey("lastSyncMillis")
         val LAST_SYNC_MESSAGE = stringPreferencesKey("lastSyncMessage")

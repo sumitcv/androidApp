@@ -125,7 +125,7 @@ private fun CountdownCard(pre: PreBoardingState, color: Color, onNudge: (Int) ->
             LineBadge(plan.stop.line)
             Spacer(Modifier.height(0.dp))
             Text(
-                "  to ${plan.destination}",
+                "  to ${pre.trainDestination}",
                 fontSize = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -12,8 +12,11 @@ val BENGALURU_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 
 enum class ServicePhase { BEFORE_FIRST_TRAIN, RUNNING, AFTER_LAST_TRAIN }
 
-/** One train reaching the station. [isLastOfDay] marks the final train of that service day. */
-data class TrainArrival(val time: ZonedDateTime, val isLastOfDay: Boolean)
+/**
+ * One train reaching the station. [isLastOfDay] marks the final train of that service day. [endsAt] names the last
+ * stop of a train that does not run to the end of the line.
+ */
+data class TrainArrival(val time: ZonedDateTime, val isLastOfDay: Boolean, val endsAt: String? = null)
 
 data class ScheduleSnapshot(
     val phase: ServicePhase,
@@ -39,8 +42,8 @@ internal fun terminalDepartureMinutes(isSundayOrHoliday: Boolean, isCore: Boolea
     )
 
 /**
- * Offline BMRCL-style timetable: turns "first train 05:00 from the terminal, then every N minutes"
- * plus a station's travel offset into the arrival times at that station.
+ * Offline BMRCL timetable: gives the arrival times at a station from the train list ([TimetableData.trains]). Without
+ * one, "first train 05:00 from the terminal, then every N minutes" plus the station's travel offset is used.
  */
 class ScheduleCalculator(
     private val network: MetroNetwork,
@@ -58,26 +61,38 @@ class ScheduleCalculator(
         val NIGHT_CLOSED_UNTIL: LocalTime = LocalTime.of(3, 0)
     }
 
-    /** Arrival times at [stop] for trains running in [direction] on [serviceDate] (may run past midnight). */
-    fun arrivalsFor(serviceDate: LocalDate, stop: LineStop, direction: Direction): List<TrainArrival> {
-        val offsetSeconds = (network.offsetMinutes(stop, direction) * 60).roundToLong()
+    /**
+     * Arrival times at [stop] for trains running in [direction] on [serviceDate] (may run past midnight).
+     * With [mustReach], only trains that go at least as far as that stop.
+     */
+    fun arrivalsFor(serviceDate: LocalDate, stop: LineStop, direction: Direction, mustReach: LineStop? = null): List<TrainArrival> {
         val midnight = serviceDate.atStartOfDay(zone)
         val kind = when {
             isSundayOrHoliday(serviceDate) -> DayKind.SUNDAY
             serviceDate.dayOfWeek == DayOfWeek.SATURDAY -> DayKind.SATURDAY
+            serviceDate.dayOfWeek == DayOfWeek.MONDAY -> DayKind.MONDAY
             else -> DayKind.WEEKDAY
         }
-        val times = TimetableGenerator.departures(timetable().forDay(kind), network.isCoreStretch(stop))
+        val data = timetable()
+        data.trains?.let { trains ->
+            val calls = trains.calls(network.stationAt(stop).code, stop.line, direction, kind, mustReach?.let { network.stationAt(it).code })
+            return calls.mapIndexed { index, call ->
+                val endsAt = call.endsAtCode?.let { network.station(it)?.name }
+                TrainArrival(midnight.plusSeconds(call.secondOfDay.toLong()), isLastOfDay = index == calls.lastIndex, endsAt = endsAt)
+            }
+        }
+        val offsetSeconds = (network.offsetMinutes(stop, direction) * 60).roundToLong()
+        val times = TimetableGenerator.departures(data.forDay(kind), network.isCoreStretch(stop))
             .map { midnight.plusMinutes(it.toLong()).plusSeconds(offsetSeconds) }
         return times.mapIndexed { index, time -> TrainArrival(time, isLastOfDay = index == times.lastIndex) }
     }
 
-    fun snapshot(stop: LineStop, direction: Direction, now: ZonedDateTime): ScheduleSnapshot {
+    fun snapshot(stop: LineStop, direction: Direction, now: ZonedDateTime, mustReach: LineStop? = null): ScheduleSnapshot {
         val local = now.withZoneSameInstant(zone)
         val today = local.toLocalDate()
         val yesterday = today.minusDays(1)
-        val yesterdayArrivals = arrivalsFor(yesterday, stop, direction)
-        val todayArrivals = arrivalsFor(today, stop, direction)
+        val yesterdayArrivals = arrivalsFor(yesterday, stop, direction, mustReach)
+        val todayArrivals = arrivalsFor(today, stop, direction, mustReach)
 
         // Late trains of yesterday's timetable can still be running just after midnight.
         val runningService = listOf(yesterday to yesterdayArrivals, today to todayArrivals).firstOrNull { (_, arrivals) ->
@@ -101,7 +116,7 @@ class ScheduleCalculator(
             }
             else -> {
                 serviceDate = today.plusDays(1)
-                serviceArrivals = arrivalsFor(serviceDate, stop, direction)
+                serviceArrivals = arrivalsFor(serviceDate, stop, direction, mustReach)
                 phase = ServicePhase.AFTER_LAST_TRAIN
             }
         }

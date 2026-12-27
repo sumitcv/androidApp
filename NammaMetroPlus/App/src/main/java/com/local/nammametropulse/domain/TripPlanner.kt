@@ -42,6 +42,7 @@ class TripPlanner(private val scheduleCalculator: ScheduleCalculator, private va
     /**
      * Returns null if [line] does not serve [station] or [direction] is not possible there (e.g. past a terminal).
      * [notBefore] keeps a countdown from going back to a train it already switched away from.
+     * [mustReach] leaves out trains that end before that stop, for a commuter whose destination is known.
      */
     fun plan(
         station: MetroStation,
@@ -55,11 +56,12 @@ class TripPlanner(private val scheduleCalculator: ScheduleCalculator, private va
         gateBufferSeconds: Int = WalkingEstimator.DEFAULT_GATE_BUFFER_SECONDS,
         lockTarget: Boolean = false,
         offsetSeconds: Long = 0,
+        mustReach: LineStop? = null,
     ): TripPlan? {
         val stop = station.stopOn(line) ?: return null
         if (direction !in network.availableDirections(stop)) return null
         // A train that really arrives at (timetable + offset) is found by asking the timetable at (now - offset).
-        val schedule = scheduleCalculator.snapshot(stop, direction, now.minusSeconds(offsetSeconds)).shifted(offsetSeconds)
+        val schedule = scheduleCalculator.snapshot(stop, direction, now.minusSeconds(offsetSeconds), mustReach).shifted(offsetSeconds)
         val walkSeconds = WalkingEstimator.walkSeconds(distanceMeters, speedMetersPerSecond, gateBufferSeconds)
         return TripPlan(
             station = station,

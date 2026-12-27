@@ -164,7 +164,7 @@ fun SettingsScreen(
         item {
             Text(
                 "Namma Metro Pulse v2 works offline. Train times follow the typical BMRCL pattern and are not live. " +
-                    "Station positions © OpenStreetMap contributors.",
+                    "Station positions © OpenStreetMap contributors. Timetable: BMRCL, via bmrcl-gtfs (ODbL).",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

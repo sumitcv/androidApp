@@ -40,6 +40,7 @@ import com.local.nammametropulse.domain.JourneyResync
 import com.local.nammametropulse.domain.LocationRepository
 import com.local.nammametropulse.domain.MetroLine
 import com.local.nammametropulse.domain.MetroNetwork
+import com.local.nammametropulse.domain.LineStop
 import com.local.nammametropulse.domain.MetroStation
 import com.local.nammametropulse.domain.RouteEtaEngine
 import com.local.nammametropulse.domain.ScheduleCalculator
@@ -311,6 +312,13 @@ class CommuteTrackingService : Service() {
         return true
     }
 
+    /** Where a commuter with a known destination leaves this train, so trains that end sooner are not offered. */
+    private fun plannedStop(origin: MetroStation, req: CountdownRequest): LineStop? {
+        val destination = req.plannedDestinationCode?.let(network::station) ?: return null
+        val firstLeg = routeEngine.plan(origin, destination, req.line)?.legs?.first() ?: return null
+        return firstLeg.takeIf { it.line == req.line && it.direction == req.direction }?.alightingStop
+    }
+
     private fun tickPreBoarding(now: ZonedDateTime) {
         val req = request ?: return
         val current = station ?: return
@@ -325,6 +333,7 @@ class CommuteTrackingService : Service() {
             gateBufferSeconds = settings.gateBufferSeconds,
             lockTarget = isLocked,
             offsetSeconds = offsetSeconds.toLong(),
+            mustReach = plannedStop(current, req),
         )
         if (plan == null) {
             shutDown(keepArrivedState = false)
@@ -352,6 +361,7 @@ class CommuteTrackingService : Service() {
         val pre = PreBoardingState(
             plan = plan,
             targetTime = target?.time,
+            targetEndsAt = target?.endsAt,
             secondsToTarget = secondsToTarget,
             isTimerEnded = isTimerEnded,
             isInStationZone = inZone,
@@ -777,7 +787,7 @@ class CommuteTrackingService : Service() {
         val seconds = pre.secondsToTarget
         val title = when {
             pre.isTimerEnded -> "Train arriving · open the app: Caught or Missed?"
-            seconds != null -> "${formatCountdown(seconds)} · to ${plan.destination}"
+            seconds != null -> "${formatCountdown(seconds)} · to ${pre.trainDestination}"
             else -> plan.assessment.status.title()
         }
         val adjusted = if (pre.offsetSeconds != 0) " · adjusted ${formatOffset(pre.offsetSeconds)}" else ""

@@ -75,6 +75,8 @@ class MetroNetwork(val stations: List<MetroStation>, private val specs: Map<Metr
     /** Stations of [line] in running order (start terminal first). */
     fun stationsOn(line: MetroLine): List<MetroStation> = orderedByLine.getValue(line)
 
+    fun stationAt(stop: LineStop): MetroStation = stationsOn(stop.line)[stop.order]
+
     /** Halt time of a train that continues past [station]. */
     fun dwellSeconds(station: MetroStation): Int = if (station.isInterchange) INTERCHANGE_DWELL_SECONDS else DWELL_SECONDS
 

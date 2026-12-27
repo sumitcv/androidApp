@@ -18,7 +18,7 @@ There is no `gradlew` script here. Create one once with any installed Gradle, or
 gradle wrapper --gradle-version 8.11.1     # one time only
 
 ./gradlew assembleDebug                    # App/build/outputs/apk/debug/App-debug.apk
-./gradlew testDebugUnitTest                # 132 unit tests
+./gradlew testDebugUnitTest                # 141 unit tests
 ./gradlew assembleRelease                  # App/build/outputs/apk/release/App-release.apk (about 3 MB)
 
 adb install -r --user 0 App/build/outputs/apk/debug/App-debug.apk
@@ -58,13 +58,13 @@ NammaMetroPulsePro/
         │       │   ├── CommuteTrackingService.kt   # countdown, on-board timeline, interchange alert, fare charge
         │       │   └── CommuteController.kt
         │       └── ui/                          # MainViewModel, ProViewModel, AppRoot (drawer), screens
-        └── test/                                # 132 unit tests
+        └── test/                                # 141 unit tests
 ```
 
 ## The drawer sections
 
 1. **Live Commute Tracker.** Everything from v2: nearest station, travel mode and live GPS speed above 3 m/s, gate buffer 0/30/60/90 s, switch threshold (0 to 300 s, chips 45/60/90/120/180/240), no force-skip with a **Tight Catch** badge, **Lock Current Train**, **Switch to Next Train (+MM:SS)**, the **-30s / -10s / +10s / +30s** nudge buttons with **Save offset for [Station] ([Direction])**, saved routes, the arrival question, GPS-verified **Caught the Train** / **Missed It**, the destination picker (Majestic interchange), the live station timeline, the interchange alert two stations before, and the underground fallback.
-2. **Metro Timetable.** Read-only viewer filtered by line, station, direction and Weekday / Saturday / Sunday. See "Data sync" below.
+2. **Metro Timetable.** Read-only viewer filtered by line, station, direction and Monday / Tuesday to Friday / Saturday / Sunday. See "Data sync" below.
 3. **Namma Metro Map.** A vector map drawn from station coordinates: pinch to zoom, drag to pan, double-tap to zoom in, tap a station for details, zoom buttons, legend. Purple, Green and Yellow lines with interchanges (Majestic, RV Road). Your station and, on a journey, the boarding and destination stations are ringed. It needs no image and no network, and stays sharp at any zoom.
 4. **Station Parking Guide.** Per station: two-wheeler and four-wheeler facts, a note, and crowd chips **Available / Filling Fast / Full** with "Updated X mins ago". Crowd reports are stored in Room on the phone. Facts you correct are stored too and win over synced and bundled facts.
 5. **Metro Card Wallet.** Up to four cards (nickname, 10 to 12 digit number, photo from Camera or Gallery stored in app-private storage and scaled to 1280 px, balance in ₹, last updated). **Check Official Balance** copies the number and opens the portal in an in-app WebView. **NFC tap to read** shows the card identifier. **+ Top-up / Edit balance**, a balance history, an "active card" choice, and automatic fare deduction when a trip ends.
@@ -92,6 +92,8 @@ NammaMetroPulsePro/
 ```
 
 * Every section is optional. A section that fails the checks (overlapping windows, headway outside 1 to 60 minutes, falling fares, and so on) is dropped and named in the sync message; the rest is still used.
+* **`timetable.trains`** (see `Docs/MetroDataSample.json`) lists every train: per line and direction, `stops` holds `[code, arrive, depart]` in seconds after leaving the terminal, and `days` holds the departures from each starting station. When it is present the countdown uses it and ignores the `windows`. A synced `timetable` without `trains` replaces it, and goes back to the rougher `windows` estimate.
+* **New BMRCL timetable:** get https://github.com/Vonter/bmrcl-gtfs and unzip its `gtfs/bmrcl.zip`, then run `python -I Tools/BuildTrainSchedule.py <unzipped feed folder> <its schedule folder> App/src/main/assets/metro_data.json <dataVersion> <date>` with a higher `dataVersion`.
 * **Version check:** a file is applied only when its `dataVersion` is higher than the one in use; otherwise the message says "Already up to date".
 * A failed download (no network, bad file, wrong schema) never changes the data in use.
 * The synced timetable also drives the trip countdown, the route ETAs and the timeline, not only the viewer.
@@ -104,7 +106,7 @@ NammaMetroPulsePro/
 * **NFC:** the Namma Metro closed-loop card keeps its balance in an encrypted chip that only BMRCL's system reads, so tap-to-read shows the identifier and chip type only. The app says so on screen.
 * **Parking facts are mostly "not verified".** Only a few stations have facts from press reports and BMRCL documents (Indiranagar, Majestic, Hosahalli, Attiguppe), and those are older snapshots. A station shows "not verified" rather than a guess. Crowd chips are reports made on this phone only; the sync file can carry facts, not crowd levels.
 * **Yellow Line** (RV Road to Bommasandra) is on the map only, from OpenStreetMap (ODbL, 2026-12-01). Routes, timetables, parking and fares cover the Purple and Green lines. Pink Line is not included.
-* Station positions, codes and timings for Purple and Green are as in v2: positions from OpenStreetMap, segment times estimated, timetable windows following the pattern in your brief.
+* Station positions, codes and timings for Purple and Green are as in v2: positions from OpenStreetMap; train times from BMRCL's published timetable (June 2026) through the unofficial bmrcl-gtfs dataset. BMRCL publishes times at the starting stations only and does not list every short trip, so times at other stations are modelled and can be a couple of minutes off.
 * Not run on a device yet in this build: camera capture, gallery picking, the WebView, NFC and the drawer have been compiled and unit-tested (parsers, rules, geometry, fare maths) but not tried by hand.
 
 ## Permissions

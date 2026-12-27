@@ -2,12 +2,18 @@ package com.local.nammametropulse.data
 
 import com.local.nammametropulse.domain.DayKind
 import com.local.nammametropulse.domain.DayTimetable
+import com.local.nammametropulse.domain.Direction
+import com.local.nammametropulse.domain.DirectionSchedule
 import com.local.nammametropulse.domain.FareSlab
 import com.local.nammametropulse.domain.FareTable
 import com.local.nammametropulse.domain.HeadwayWindow
+import com.local.nammametropulse.domain.MetroLine
 import com.local.nammametropulse.domain.ParkingInfo
+import com.local.nammametropulse.domain.StopTiming
 import com.local.nammametropulse.domain.TimetableData
 import com.local.nammametropulse.domain.TimetableGenerator
+import com.local.nammametropulse.domain.TrainSchedule
+import com.local.nammametropulse.domain.TrainService
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -83,9 +89,48 @@ object MetroDataParser {
         val weekday = parseDay(section.optJSONObject("weekday") ?: throw SectionException("weekday is missing"), "weekday")
         val saturday = section.optJSONObject("saturday")?.let { parseDay(it, "saturday") } ?: weekday
         val sunday = parseDay(section.optJSONObject("sunday") ?: throw SectionException("sunday is missing"), "sunday")
-        val data = TimetableData(mapOf(DayKind.WEEKDAY to weekday, DayKind.SATURDAY to saturday, DayKind.SUNDAY to sunday))
+        val data = TimetableData(
+            mapOf(DayKind.WEEKDAY to weekday, DayKind.SATURDAY to saturday, DayKind.SUNDAY to sunday),
+            section.optJSONObject("trains")?.let(::parseTrains),
+        )
         TimetableGenerator.validate(data)?.let { throw SectionException(it) }
         return data
+    }
+
+    private fun parseTrains(section: JSONObject): TrainSchedule = TrainSchedule(
+        MetroLine.entries.flatMap { line ->
+            val lineJson = section.getJSONObject(line.name)
+            Direction.entries.map { direction -> (line to direction) to parseDirection(lineJson.getJSONObject(direction.name)) }
+        }.toMap(),
+    )
+
+    private fun parseDirection(json: JSONObject): DirectionSchedule {
+        val stops = json.getJSONArray("stops")
+        val timings = (0 until stops.length()).associate { index ->
+            val stop = stops.getJSONArray(index)
+            stop.getString(0) to StopTiming(stop.getInt(1), stop.getInt(2))
+        }
+        val days = json.getJSONObject("days")
+        val services = DayKind.entries.associateWith { kind ->
+            val list = days.getJSONArray(kind.name.lowercase())
+            (0 until list.length()).map { index ->
+                val service = list.getJSONObject(index)
+                val departures = service.getJSONArray("departures")
+                TrainService(
+                    fromCode = service.getString("from"),
+                    toCode = service.getString("to"),
+                    departures = (0 until departures.length()).map { parseClockSeconds(departures.getString(it)) },
+                )
+            }
+        }
+        return DirectionSchedule(timings, services)
+    }
+
+    /** "05:30" or "05:30:15" to seconds after midnight. */
+    private fun parseClockSeconds(text: String): Int {
+        val seconds = if (text.length == 8 && text[5] == ':') text.substring(6).toIntOrNull()?.takeIf { it in 0..59 } else 0
+        return parseClock(if (text.length == 8) text.take(5) else text, "departure") * 60 +
+            (seconds ?: throw SectionException("departure must look like 05:30 or 05:30:15"))
     }
 
     private fun parseDay(day: JSONObject, name: String): DayTimetable {

@@ -50,6 +50,8 @@ data class PreBoardingState(
     val plan: TripPlan,
     /** The train the countdown is aimed at; it stays fixed once its time has passed so feedback can be given. */
     val targetTime: ZonedDateTime?,
+    /** Last stop of the target train when it does not run to the end of the line. */
+    val targetEndsAt: String?,
     val secondsToTarget: Long?,
     val isTimerEnded: Boolean,
     val isInStationZone: Boolean,
@@ -66,6 +68,9 @@ data class PreBoardingState(
     /** Offset saved for this station and direction (0 when none). */
     val savedOffsetSeconds: Int,
 ) {
+    /** Where the target train goes: its own last stop, or the end of the line. */
+    val trainDestination: String get() = targetEndsAt ?: plan.destination
+
     /** True when the applied offset is not the one stored, so saving (or clearing) means something. */
     val hasUnsavedOffset: Boolean get() = offsetSeconds != savedOffsetSeconds
 

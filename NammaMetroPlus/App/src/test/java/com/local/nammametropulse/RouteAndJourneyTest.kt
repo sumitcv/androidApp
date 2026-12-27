@@ -132,7 +132,7 @@ class RouteAndJourneyTest {
         val route = engine.plan(station("WHTM"), station("KGWA"))!!
         val boarded = at(8, 0)
         val timeline = engine.timeline(route, boarded)
-        val gapSeconds = Math.round((network.spec(MetroLine.PURPLE).let { 46.0 }) * 60)
+        val gapSeconds = Math.round(station("KGWA").stopOn(MetroLine.PURPLE)!!.offsetFromStartMinutes * 60)
         assertEquals(boarded.plusSeconds(RouteEtaEngine.BOARDING_REMAINING_DWELL_SECONDS + gapSeconds), timeline.arrivalAtDestination)
         assertEquals(StopKind.ORIGIN, timeline.stops.first().kind)
         assertEquals(StopKind.DESTINATION, timeline.stops.last().kind)

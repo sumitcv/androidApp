@@ -395,6 +395,9 @@ private fun TrainRow(arrival: TrainArrival, now: ZonedDateTime, assessment: Catc
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (arrival.isLastOfDay) FontWeight.Bold else FontWeight.Normal,
             )
+            arrival.endsAt?.let {
+                Text("Only up to $it", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+            }
         }
         when {
             isTarget -> statusStyle(assessment.status).let {
@@ -437,7 +440,7 @@ private fun HolidayRow(holiday: HolidayState, onChange: (Boolean) -> Unit) {
 private fun Footer() {
     Text(
         text = "Train times follow BMRCL's typical frequency pattern and are estimates, not live data. " +
-            "Check BMRCL notices for disruptions. Station positions © OpenStreetMap contributors.",
+            "Check BMRCL notices for disruptions. Station positions © OpenStreetMap contributors. Timetable: BMRCL, via bmrcl-gtfs (ODbL).",
         fontSize = 13.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),

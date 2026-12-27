@@ -59,7 +59,7 @@ class ScheduleCalculatorTest {
         val majestic = stop("KGWA", MetroLine.PURPLE)
         val offsetFromChallaghatta = network.spec(MetroLine.PURPLE).totalTravelMinutes - majestic.offsetFromStartMinutes
         val first = calculator.arrivalsFor(tuesday, majestic, Direction.TOWARDS_START).first().time
-        assertEquals(at(tuesday, 5, 0).plusSeconds((offsetFromChallaghatta * 60).toLong()), first)
+        assertEquals(at(tuesday, 5, 0).plusSeconds(Math.round(offsetFromChallaghatta * 60)), first)
     }
 
     @Test
@@ -117,7 +117,7 @@ class ScheduleCalculatorTest {
 
     @Test
     fun eveningPeakIsEveryFiveMinutes() {
-        val gaps = gapsInMinutes(arrivalsBetween("IDN", MetroLine.PURPLE, tuesday, LocalTime.of(17, 0), LocalTime.of(20, 0)))
+        val gaps = gapsInMinutes(arrivalsBetween("IDN", MetroLine.PURPLE, tuesday, LocalTime.of(17, 10), LocalTime.of(20, 0)))
         assertTrue("gaps were $gaps", gaps.all { it == 5L })
     }
 

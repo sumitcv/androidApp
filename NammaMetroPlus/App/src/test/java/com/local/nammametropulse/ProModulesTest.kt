@@ -59,8 +59,9 @@ class TimetableDataTest {
         val parsed = MetroDataParser.parse(bundledJson())
         assertTrue(parsed.problems.toString(), parsed.problems.isEmpty())
         val data = parsed.data!!
-        assertEquals(1, data.dataVersion)
-        assertEquals(TimetableDefaults.fallback, data.timetable)
+        assertEquals(3, data.dataVersion)
+        assertEquals(TimetableDefaults.fallback, data.timetable!!.copy(trains = null))
+        assertNotNull(data.timetable!!.trains)
         assertEquals(FareDefaults.fallback.copy(label = data.fares!!.label), data.fares)
         assertEquals(FareDefaults.fallback.slabs, data.fares!!.slabs)
         assertEquals(ParkingDefaults.seed.toSet(), data.parking!!.toSet())
@@ -93,7 +94,7 @@ class TimetableDataTest {
 
         val majestic = network.station("KGWA")!!.stopOn(MetroLine.PURPLE)!!
         val atMajestic = TimetableViewer.rows(network, TimetableDefaults.fallback, majestic, Direction.TOWARDS_END, DayKind.WEEKDAY)
-        assertEquals("05:46", atMajestic.first().clock) // 46 minutes from Whitefield
+        assertEquals("05:49", atMajestic.first().clock) // 49 minutes from Whitefield
         val sunday = TimetableViewer.rows(network, TimetableDefaults.fallback, whitefield, Direction.TOWARDS_END, DayKind.SUNDAY)
         assertEquals("07:00", sunday.first().clock)
     }
