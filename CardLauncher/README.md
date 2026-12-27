@@ -15,16 +15,19 @@ The pictures are from a phone; names, the place and one app are covered. The Col
 * Five themes: E-ink, Warm, Dark, Colour and Colour dark. The order of the Home cards, the quick buttons and the text size can be changed.
 * Min SDK 31 (Android 12), target SDK 35.
 
-## Measured on a OnePlus Nord CE4
+## Compared with the phone's own launcher
 
-One reading each on 27 December 2026, before the later Home changes:
+![Table comparing the size and RAM of Card Launcher and the OnePlus launcher](Docs/Comparison.png)
 
-| | |
-|---|---|
-| Cold start | about 0.4 s |
-| RAM (PSS), Home open | 86 MB |
-| RAM (PSS), in the background | 30 MB |
-| Processor, Home open | about 1% of one core |
+| | Card Launcher | OnePlus launcher | Difference |
+|---|---|---|---|
+| App size (APK) | 0.18 MB | about 97 MB | over 500x smaller |
+| RAM in the background | 30 MB | 255 MB | about 8x less |
+| RAM while open | 86 MB | not measured | – |
+| Cold start | about 0.4 s | not measured | – |
+| Processor, Home open | about 1% of one core | not measured | – |
+
+Measured on a OnePlus Nord CE4 on 27 December 2026, before the later Home changes. RAM is PSS from `dumpsys meminfo`, one reading each. The OnePlus launcher also runs the Recent apps screen and has more features, so part of its size and RAM goes there.
 
 ## Build
 
