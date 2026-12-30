@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Monthly Expense</string>
+    <color name="paper">#F6F4EF</color>
+    <color name="ink">#22262B</color>
+    <style name="Theme.Expense" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>

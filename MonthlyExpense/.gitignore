@@ -1,0 +1,17 @@
+# Build output and caches
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+
+# Holds the path of the Android SDK on one computer
+local.properties
+
+# Built apps (attach them to a GitHub Release instead)
+*.apk
+*.aab
+
+# Signing keys must never be committed
+*.jks
+*.keystore
