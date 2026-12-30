@@ -2,15 +2,15 @@
 
 A small, fast Android home screen made of plain cards, with a paper-like look. Plain Kotlin and framework Views: no AndroidX, no Compose, no other libraries. The release APK is about 190 KB.
 
-| Home | Categories | All apps |
-|---|---|---|
-| ![Home page in the Warm theme](Docs/Screenshots/Home.png) | ![Categories page with Health open](Docs/Screenshots/Categories.png) | ![All apps page with the letter rail](Docs/Screenshots/AllApps.png) |
+| Home | Categories | All apps, list | All apps, icons |
+|---|---|---|---|
+| ![Home page in the Warm theme](Docs/Screenshots/Home.png) | ![Categories page with My apps open](Docs/Screenshots/Categories.png) | ![All apps as a list, with the letter rail](Docs/Screenshots/AllApps.png) | ![All apps as icons](Docs/Screenshots/AllAppsIcons.png) |
 
 | Colour | Colour dark | Settings | Phone status |
 |---|---|---|---|
 | ![Home page in the Colour theme](Docs/Screenshots/Colour.png) | ![Home page in the Colour dark theme](Docs/Screenshots/ColourDark.png) | ![Settings page](Docs/Screenshots/Settings.png) | ![Phone status page](Docs/Screenshots/PhoneStatus.png) |
 
-The pictures are from a phone; names, the place and some apps are covered. They were taken before the apps' own icons and the All apps list were added. The Colour and Colour dark pictures show an earlier Home layout, with a battery ring and 16 favourites.
+The pictures are from a phone; names, the place and some apps are covered. The second row is from an earlier version: the Colour and Colour dark pictures still show drawn icons, a battery ring and 16 favourites.
 
 ## What it does
 
