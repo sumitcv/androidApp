@@ -39,8 +39,8 @@ class BoxPage(private val home: HomeActivity, private val kit: Kit) {
             gravity = Gravity.CENTER; background = kit.shape(look.poor, 9f); minWidth = look.px(17); kit.pad(this, 4, 0, 4, 0)
         }, kit.size(WRAP, 17).apply { marginStart = look.px(12) })
         addView(View(home), kit.size(0, 1, 1f))
-        val side = if (look.hasTiles) 27 else 24
-        apps.take(4).forEach { addView(IconView(home, look, it.glyph, it.hue, look.px(side.toFloat())), kit.size(side, side).apply { marginStart = look.px(if (look.hasTiles) 9 else 13) }) }
+        val side = if (look.hasBigIcons) 27 else 24
+        apps.take(4).forEach { addView(SmallAppView(home, look, it, look.px(side.toFloat())), kit.size(side, side).apply { marginStart = look.px(if (look.hasBigIcons) 9 else 13) }) }
         addView(kit.text("${apps.size}", 14f, look.soft).apply { gravity = Gravity.END }, kit.size(34, WRAP))
         contentDescription = "$box, ${apps.size} apps"
         kit.pressable(this, null) { choose(box) }
@@ -68,7 +68,7 @@ class BoxPage(private val home: HomeActivity, private val kit: Kit) {
         val grid = GridLayout(home).apply { columnCount = 5 }
         val shown = apps.take(OPEN_MAX)
         shown.forEach { app ->
-            val cell = AppCell(home, look, if (look.hasTiles) 41f else 33f, 13f, 4f, true)
+            val cell = AppCell(home, look, if (look.hasBigIcons) 41f else 33f, 13f, 4f, true)
             cell.app = app
             cell.count = NoticeService.countFor(app)
             home.bind(cell)

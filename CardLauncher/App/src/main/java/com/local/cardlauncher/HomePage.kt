@@ -288,7 +288,7 @@ class HomePage(private val home: HomeActivity, private val kit: Kit) {
     fun showFavs() {
         icons.removeAllViews()
         home.apps.favs.forEach { app ->
-            val cell = AppCell(home, look, if (look.hasTiles) 34f else 30f, look.small + 1, 3f)
+            val cell = AppCell(home, look, if (look.hasBigIcons) 34f else 30f, look.small + 1, 3f)
             cell.app = app
             home.bind(cell)
             icons.addView(cell, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0; height = look.px(61) })

@@ -75,6 +75,7 @@ const glyphs = { ...design.GLYPHS };
 Object.entries(design.BOX_STYLE).forEach(([box, [, mark]]) => glyphs["Box " + box] = mark);
 Object.assign(glyphs, {
   "Ui Search": '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', "Ui Back": '<path d="M15 5l-7 7 7 7"/>', "Ui Next": '<path d="m9 5 7 7-7 7"/>',
+  "Ui List": '<path d="M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01M9 6.500h11M9 12h11M9 17.500h11"/>', "Ui Grid": '<path d="M4.500 4.500h5.500v5.500h-5.500zM14 4.500h5.500v5.500h-5.500zM4.500 14h5.500v5.500h-5.500zM14 14h5.500v5.500h-5.500z"/>',
   "Ui Up": '<path d="M12 19V5M6 11l6-6 6 6"/>', "Ui Down": '<path d="M12 5v14M6 13l6 6 6-6"/>', "Ui Here": '<path d="M12 2.500 20 21l-8-4-8 4z"/>',
   "Ui Gear": '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v2.700M12 18.500v2.700M2.800 12h2.700M18.500 12h2.700M5.500 5.500l1.900 1.900M16.600 16.600l1.900 1.900M18.500 5.500l-1.900 1.900M7.400 16.600l-1.900 1.900"/><circle cx="12" cy="12" r="6.500"/>' });
 const boxOf = {}, rank = {};

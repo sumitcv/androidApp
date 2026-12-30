@@ -60,9 +60,9 @@ class HomeActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) { homePage?.showTime() }
     }
     private val appWatcher = object : LauncherApps.Callback() {
-        override fun onPackageAdded(id: String?, user: UserHandle?) = loadApps()
+        override fun onPackageAdded(id: String?, user: UserHandle?) = reload(id)
         override fun onPackageRemoved(id: String?, user: UserHandle?) = loadApps()
-        override fun onPackageChanged(id: String?, user: UserHandle?) = loadApps()
+        override fun onPackageChanged(id: String?, user: UserHandle?) = reload(id)
         override fun onPackagesAvailable(ids: Array<out String>?, user: UserHandle?, isReplacing: Boolean) = loadApps()
         override fun onPackagesUnavailable(ids: Array<out String>?, user: UserHandle?, isReplacing: Boolean) = loadApps()
     }
@@ -135,6 +135,7 @@ class HomeActivity : Activity() {
 
     // region apps
     private var loadCount = 0
+    private fun reload(id: String?) { id?.let(AppIcons::forget); loadApps() }
     private fun loadApps() {
         val mine = ++loadCount
         // Many updates can arrive together; wait a moment and read the list once.

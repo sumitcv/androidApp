@@ -20,6 +20,8 @@ fun readLists(context: Context, name: String, onLine: (String) -> Unit) {
 class App(
     val key: String, val name: String, val shortName: String, val glyph: String, val hue: Int, var box: String, val rank: Int,
     val component: ComponentName, val user: UserHandle, val isWork: Boolean,
+    /** Changes with every update of the app. */
+    val stamp: Int,
 ) {
     val packageId: String get() = component.packageName
     val letter: String = name.first().uppercaseChar().let { if (it.isLetter()) it.toString() else "#" }
@@ -67,7 +69,7 @@ class Apps(private val context: Context, private val store: Store) {
         return App(
             key, name, match?.shortName?.takeIf { it.isNotEmpty() && !hasTwins } ?: name, match?.name ?: name,
             match?.hue ?: (name.sumOf { it.code } % 8), moved[key] ?: match?.box ?: boxFor(info.applicationInfo), match?.rank ?: 500,
-            info.componentName, user, user != Process.myUserHandle(),
+            info.componentName, user, user != Process.myUserHandle(), info.applicationInfo.sourceDir.hashCode(),
         )
     }
 

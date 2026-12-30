@@ -65,16 +65,22 @@ class GlyphView(context: Context, private val look: Look, private val glyph: Str
     override fun onDraw(canvas: Canvas) = look.drawGlyph(canvas, glyph, (width - side) / 2, (height - side) / 2, side, color, weight, isFilled)
 }
 
-/** App icon without a name, for the message cards and the closed categories. */
+/** Drawn icon without a name, for the message cards. */
 @SuppressLint("ViewConstructor")
 class IconView(context: Context, private val look: Look, private val glyph: String, private val hue: Int, private val side: Float) : View(context) {
     override fun onMeasure(widthSpec: Int, heightSpec: Int) = setMeasuredDimension(resolveSize(side.toInt(), widthSpec), resolveSize(side.toInt(), heightSpec))
     override fun onDraw(canvas: Canvas) = look.drawAppIcon(canvas, glyph, hue, (width - side) / 2, (height - side) / 2, side)
 }
 
-/** Icon and name drawn in one view, so 200 apps stay light. */
+/** Small app icon for the closed categories. */
 @SuppressLint("ViewConstructor")
-class AppCell(context: Context, private val look: Look, private val iconSize: Float, private val textSize: Float, private val gap: Float, private val isTight: Boolean = false) : View(context) {
+class SmallAppView(context: Context, private val look: Look, private val app: App, private val side: Float) : View(context) {
+    override fun onDraw(canvas: Canvas) = look.drawAppIcon(canvas, app, this, (width - side) / 2, (height - side) / 2, side)
+}
+
+/** Icon and name drawn in one view, so 200 apps stay light. The name is below the icon, or beside it when [isLine]. */
+@SuppressLint("ViewConstructor")
+class AppCell(context: Context, private val look: Look, private val iconSize: Float, private val textSize: Float, private val gap: Float, private val isTight: Boolean = false, private val isLine: Boolean = false) : View(context) {
     enum class Mark { NONE, REMOVE, CHOSEN }
     var app: App? = null
         set(value) { field = value; fitText(); contentDescription = value?.let { if (it.isWork) it.name + ", work" else it.name }; visibility = if (value == null) INVISIBLE else VISIBLE; invalidate() }
@@ -83,7 +89,8 @@ class AppCell(context: Context, private val look: Look, private val iconSize: Fl
     var mark = Mark.NONE
         set(value) { if (field != value) { field = value; invalidate() } }
     private var label = ""
-    private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = look.px(this@AppCell.textSize); textAlign = Paint.Align.CENTER; color = look.ink; typeface = look.narrow }
+    private val nameFace = if (isLine) look.plain else look.narrow
+    private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = look.px(this@AppCell.textSize); color = look.ink; typeface = nameFace }
     private val spot = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
@@ -93,7 +100,11 @@ class AppCell(context: Context, private val look: Look, private val iconSize: Fl
 
     private fun fitText() {
         val name = app?.let { if (isTight) it.shortName else it.name } ?: ""
-        label = if (width > 0) TextUtils.ellipsize(name, paint, width - look.px(4f), TextUtils.TruncateAt.END).toString() else name
+        paint.typeface = nameFace
+        paint.textSize = look.px(textSize)
+        // Beside the icon: room for the icon, the gap and a count at the end.
+        val used = if (isLine) look.px(iconSize + gap + 40f) else look.px(4f)
+        label = if (width > 0) TextUtils.ellipsize(name, paint, width - used, TextUtils.TruncateAt.END).toString() else name
     }
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) = fitText()
 
@@ -101,13 +112,16 @@ class AppCell(context: Context, private val look: Look, private val iconSize: Fl
         val app = app ?: return
         val side = look.px(iconSize)
         val textHeight = look.px(textSize * 1.25f)
-        val top = (height - side - look.px(gap) - textHeight) / 2
-        val left = (width - side) / 2
-        look.drawAppIcon(canvas, app.glyph, app.hue, left, top, side)
-        paint.typeface = look.narrow
+        val top = if (isLine) (height - side) / 2 else (height - side - look.px(gap) - textHeight) / 2
+        val left = if (isLine) look.px(8f) else (width - side) / 2
+        look.drawAppIcon(canvas, app, this, left, top, side)
+        paint.typeface = nameFace
         paint.textSize = look.px(textSize)
         paint.color = look.ink
-        canvas.drawText(label, width / 2f, top + side + look.px(gap) + textHeight * .78f, paint)
+        paint.textAlign = if (isLine) Paint.Align.LEFT else Paint.Align.CENTER
+        if (isLine) canvas.drawText(label, left + side + look.px(gap), height / 2f + look.px(textSize) * .36f, paint)
+        else canvas.drawText(label, width / 2f, top + side + look.px(gap) + textHeight * .78f, paint)
+        paint.textAlign = Paint.Align.CENTER
         if (app.isWork) {
             // Same app in two profiles: the work one carries a small briefcase.
             val badge = look.px(14f)
@@ -115,7 +129,7 @@ class AppCell(context: Context, private val look: Look, private val iconSize: Fl
             canvas.drawCircle(left + side, top + side - badge / 3, badge * .68f, spot)
             look.drawGlyph(canvas, "Box Work", left + side - badge / 2, top + side - badge / 3 - badge / 2, badge, look.ink, 2.6f)
         }
-        if (count > 0) drawSpot(canvas, left + side, top + look.px(5f), if (count > 99) "99" else "$count", look.poor, if (look.isDark) 0xFF0A0B0A.toInt() else -1)
+        if (count > 0) drawSpot(canvas, if (isLine) width - look.px(18f) else left + side, if (isLine) height / 2f else top + look.px(5f), if (count > 99) "99" else "$count", look.poor, if (look.isDark) 0xFF0A0B0A.toInt() else -1)
         if (mark != Mark.NONE) drawSpot(canvas, left + side + look.px(8f), top + look.px(7f), if (mark == Mark.REMOVE) "×" else "✓", look.ink, look.card)
     }
 

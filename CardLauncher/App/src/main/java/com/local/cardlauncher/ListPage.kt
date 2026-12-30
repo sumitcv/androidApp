@@ -21,6 +21,9 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
     private class Row(val title: String? = null, val letter: String = "", val apps: List<App> = emptyList(), val isFirst: Boolean = false, val isLast: Boolean = false, val marks: Boolean = false)
 
     private val look = kit.look
+    /** All apps can be one app per line; the other lists are always four across. */
+    private val isLines = kind == "all" && home.store.allApps == "list"
+    private val perRow = if (isLines) 1 else 4
     private val list = ListView(home)
     private var rows = emptyList<Row>()
     private var letters = emptyList<String>()
@@ -49,13 +52,16 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
     @SuppressLint("ViewConstructor")
     private inner class RowView : LinearLayout(home) {
         private val inside = kit.row(Gravity.TOP)
-        private val letter = kit.text("", 26f, face = look.narrowBold).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, look.px(10), 0, 0) }
-        private val cells = List(4) { AppCell(home, look, if (look.hasTiles) 41f else 34f, look.small, 5f) }
+        private val letter = kit.text("", 26f, face = look.narrowBold).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, look.px(if (isLines) 6 else 10), 0, 0) }
+        private val cells = List(perRow) {
+            if (isLines) AppCell(home, look, if (look.hasBigIcons) 32f else 26f, look.small + 3, 12f, isLine = true)
+            else AppCell(home, look, if (look.hasBigIcons) 41f else 34f, look.small, 5f)
+        }
         private val shape = kit.shape(look.card)
         init {
             inside.background = shape
             inside.addView(letter, kit.size(34, FILL))
-            cells.forEach { home.bind(it, ::pick.takeIf { kind == "favs" }); inside.addView(it, kit.size(0, 80, 1f)) }
+            cells.forEach { home.bind(it, ::pick.takeIf { kind == "favs" }); inside.addView(it, kit.size(0, if (isLines) 44 else if (kind == "all") 72 else 80, 1f)) }
             addView(inside, LayoutParams(FILL, WRAP))
         }
         fun show(row: Row) {
@@ -65,7 +71,7 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
             val top = if (row.isFirst) corner else 0f
             val bottom = if (row.isLast) corner else 0f
             shape.cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
-            setPadding(0, 0, 0, if (row.isLast) look.px(8) else 0)
+            setPadding(0, 0, 0, if (row.isLast) look.px(if (kind == "all") 6 else 8) else 0)
             cells.forEachIndexed { index, cell ->
                 val app = row.apps.getOrNull(index)
                 cell.app = app
@@ -83,7 +89,9 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
             "favs" -> "Edit favourites" to ""
             else -> kind.substringAfter(':') to "${home.apps.inBox(kind.substringAfter(':')).size} apps"
         }
-        column.addView(home.head(kit, title, count) { info = it }, kit.size(FILL, 56))
+        val head = home.head(kit, title, count) { info = it }
+        if (kind == "all") (head as LinearLayout).addView(viewButton(), kit.size(48, 48).apply { marginStart = look.px(6) })
+        column.addView(head, kit.size(FILL, 56))
         list.adapter = adapter
         list.divider = null
         list.isVerticalScrollBarEnabled = false
@@ -97,6 +105,12 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
         if (!kind.startsWith("box:")) column.addView(searchBar(), kit.size(FILL, 54).apply { setMargins(look.px(12), look.px(8), look.px(12), look.px(6)) })
         view = column
         refresh()
+    }
+
+    /** Shows the sign of the other view: tap it to go from list to icons and back. The choice is kept. */
+    private fun viewButton() = kit.glyph(if (isLines) "Ui Grid" else "Ui List", 24, weight = 2.2f).apply {
+        contentDescription = if (isLines) "Show as icons" else "Show as list"
+        kit.pressable(this, null) { home.store.allApps = if (isLines) "grid" else "list"; home.show("all") }
     }
 
     private fun searchBar() = kit.row().apply {
@@ -127,7 +141,7 @@ class ListPage(private val home: HomeActivity, private val kit: Kit, private val
     }
 
     private fun group(apps: List<App>, letter: String = "", marks: Boolean = false): List<Row> {
-        val lines = apps.chunked(4)
+        val lines = apps.chunked(perRow)
         return lines.mapIndexed { index, line -> Row(null, letter, line, index == 0, index == lines.lastIndex, marks) }
     }
 

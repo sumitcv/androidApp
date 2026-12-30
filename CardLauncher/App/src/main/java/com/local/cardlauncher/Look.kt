@@ -1,5 +1,7 @@
 package com.local.cardlauncher
 
+import android.view.View
+import android.graphics.RectF
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -66,6 +68,9 @@ class Look(context: Context, store: Store) {
     val isDark = paper == "dark" || paper == "colorDark"
     private val isInk = store.icons == "ink"
     val hasTiles = isColour && !isInk
+    private val isOriginal = store.icons == "original"
+    /** Tiles and original icons fill their square, so they get a little more room. */
+    val hasBigIcons = hasTiles || isOriginal
     private val palette = PALETTES[paper] ?: PALETTES.getValue("light")
     val page = palette[0]
     val card = palette[1]
@@ -139,6 +144,19 @@ class Look(context: Context, store: Store) {
         val edge = size * .16f
         drawGlyph(canvas, glyph, left + edge, top + edge, size - edge * 2, Color.WHITE)
     }
+
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val bitmapArea = RectF()
+    /** The app's own icon if the user chose those, else the drawn one. */
+    fun drawAppIcon(canvas: Canvas, app: App, view: View, left: Float, top: Float, size: Float) {
+        if (!isOriginal || AppIcons.hasFailed(app)) return drawAppIcon(canvas, app.glyph, app.hue, left, top, size)
+        bitmapArea.set(left, top, left + size, top + size)
+        val icon = AppIcons.get(app, view, px(ICON_SIDE))
+        if (icon != null) return canvas.drawBitmap(icon, null, bitmapArea, bitmapPaint)
+        // A quiet empty place until the icon is read.
+        fillPaint.color = line
+        canvas.drawRoundRect(bitmapArea, size * .3f, size * .3f, fillPaint)
+    }
     fun markColor(hueIndex: Int) = if (isInk) ink else hue(hueIndex)
 
     private fun lift(color: Int): Int {
@@ -149,6 +167,8 @@ class Look(context: Context, store: Store) {
     }
 
     private companion object {
+        /** Largest size an app icon is shown at. */
+        const val ICON_SIDE = 41
         fun colors(vararg values: Long) = IntArray(values.size) { values[it].toInt() }
         val INK_HUES = colors(0xFFA63D36, 0xFF2D5F9A, 0xFF2F7048, 0xFF8F5C10, 0xFF66498F, 0xFF1F6D74, 0xFF98406B, 0xFF4D5A61)
         val BRIGHT_HUES = colors(0xFFD93025, 0xFF1A66E0, 0xFF188038, 0xFFD95F02, 0xFF7B3FE4, 0xFF00838F, 0xFFD01E73, 0xFF546E7A)
