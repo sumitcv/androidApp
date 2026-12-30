@@ -36,7 +36,7 @@ object BookCodec {
     private fun encodeAmounts(amounts: Map<String, Long>) = JSONObject().apply { amounts.forEach { (key, value) -> put(key, rupees(value)) } }
 
     private fun encodeEntry(entry: Entry) = JSONObject().put("id", entry.id).put("trackId", entry.trackId).put("name", entry.name)
-        .put("amt", rupees(entry.amt)).put("paidTo", entry.paidTo).put("dueDay", entry.dueDay).put("paid", entry.paid)
+        .put("amt", rupees(entry.amt)).put("paidTo", entry.paidTo).put("dueDay", entry.dueDay).put("dueNext", entry.isDueNext).put("paid", entry.paid)
         .put("subtopics", JSONArray(entry.parts.map { JSONObject().put("id", it.id).put("name", it.name).put("amt", rupees(it.amt)) }))
 
     private fun rupees(paise: Long): Number = if (paise % 100 == 0L) paise / 100 else BigDecimal(paise).movePointLeft(2).toDouble()
@@ -65,7 +65,7 @@ object BookCodec {
                     val trackId = item.optString("trackId").ifEmpty { linked[label] ?: newId() }
                     linked.putIfAbsent(label, trackId)
                     val id = item.optString("id").takeIf { it.isNotEmpty() && usedIds.add(it) } ?: newId()
-                    Entry(id, trackId, name, amount(item), item.optString("paidTo"), item.optInt("dueDay").coerceIn(0, 31), item.optBoolean("paid"),
+                    Entry(id, trackId, name, amount(item), item.optString("paidTo"), item.optInt("dueDay").coerceIn(0, 31), item.optBoolean("dueNext"), item.optBoolean("paid"),
                         item.optJSONArray("subtopics").objects().map { Part(newId(), it.optString("name").ifEmpty { "Part" }, amount(it)) })
                 }
             }

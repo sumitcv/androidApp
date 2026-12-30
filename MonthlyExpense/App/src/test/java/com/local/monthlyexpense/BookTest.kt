@@ -93,6 +93,27 @@ class BookTest {
         assertEquals(LocalDate.of(2027, 2, 28), dueDate(Entry("a", "a", "a", 1, dueDay = 31), YearMonth.of(2027, 2)))
     }
 
+    @Test fun billCanFallDueInTheNextMonth() {
+        val loan = book.entriesIn(DEC, "loan")[0]
+        val moved = loan.copy(dueDay = 9, isDueNext = true)
+        val next = book.saveEntry(DEC, "loan", moved)
+        val lastDay = LocalDate.of(2026, 12, 31)
+        assertTrue(next.alerts(lastDay).isEmpty()); assertEquals("Due 9 Jan", dueText(moved, DEC, lastDay))
+        assertTrue(next.alerts(LocalDate.of(2027, 1, 8)).isEmpty())
+        assertEquals("Due today", dueText(moved, DEC, LocalDate.of(2027, 1, 9))); assertEquals(1, next.alerts(LocalDate.of(2027, 1, 9)).size)
+        assertEquals(LocalDate.of(2027, 2, 9), dueDate(next.copyMonth(DEC, JAN, false).entriesIn(JAN, "loan")[0], JAN))
+    }
+
+    @Test fun newDueDateReachesLaterMonths() {
+        val both = book.copyMonth(DEC, JAN, false)
+        val loan = both.entriesIn(DEC, "loan")[0]
+        val moved = loan.copy(dueDay = 9, isDueNext = true)
+        assertEquals(9 to true, both.carryDueDate(DEC, loan, moved).entriesIn(JAN, "loan")[0].let { it.dueDay to it.isDueNext })
+        val own = both.saveEntry(JAN, "loan", both.entriesIn(JAN, "loan")[0].copy(dueDay = 20))
+        assertEquals("a date set by hand stays", 20, own.carryDueDate(DEC, loan, moved).entriesIn(JAN, "loan")[0].dueDay)
+        assertEquals("earlier months stay", 5, both.carryDueDate(JAN, both.entriesIn(JAN, "loan")[0], moved).entriesIn(DEC, "loan")[0].dueDay)
+    }
+
     @Test fun hiddenCategoryKeepsItsPast() {
         val hidden = book.copyMonth(DEC, JAN, false).hideCategory("saving", JAN)
         assertEquals(50_000_00L, hidden.total(DEC) - hidden.total(JAN)); assertEquals(50_000_00L, hidden.yearReport(2026).rows.first { it.name == "Bike" }.total)

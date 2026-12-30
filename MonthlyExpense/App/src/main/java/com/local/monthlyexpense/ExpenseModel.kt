@@ -130,11 +130,12 @@ class ExpenseModel(app: Application) : AndroidViewModel(app) {
 
     /** [goal] is null when the goal box was not shown, so an existing goal stays as it is. */
     fun saveEntry(catId: String, entry: Entry, goal: Long?) {
-        val isNew = book.find(month, entry.id) == null
+        val old = book.find(month, entry.id)?.entry
+        val hasNewDate = old != null && book.carryDueDate(month, old, entry) != book
         sheet = null
         closed = closed - catId
-        commit(if (isNew) "${entry.name} added" else "Changes saved") { current ->
-            val saved = current.saveEntry(month, catId, entry)
+        commit(if (old == null) "${entry.name} added" else if (hasNewDate) "Saved. Later months get this due date too" else "Changes saved") { current ->
+            val saved = (if (old == null) current else current.carryDueDate(month, old, entry)).saveEntry(month, catId, entry)
             val trackId = saved.entriesIn(month, catId).first { it.id == entry.id }.trackId
             if (goal == null) saved else saved.setGoal(trackId, goal)
         }

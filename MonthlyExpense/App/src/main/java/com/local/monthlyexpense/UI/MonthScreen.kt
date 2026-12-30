@@ -38,6 +38,7 @@ import com.local.monthlyexpense.Domain.dueDate
 import com.local.monthlyexpense.Domain.dueText
 import com.local.monthlyexpense.Domain.label
 import com.local.monthlyexpense.Domain.money
+import com.local.monthlyexpense.Domain.paidTotal
 import com.local.monthlyexpense.Domain.shortName
 import com.local.monthlyexpense.Domain.total
 import com.local.monthlyexpense.ExpenseModel
@@ -111,7 +112,7 @@ private fun summary(model: ExpenseModel, entries: List<Entry>) = Column(Modifier
     val unpaid = entries.filter { it.isDue }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            soft(if (salary == 0L) "Total this month" else if (left < 0) "Over your salary by" else "Left after all expenses")
+            soft(if (salary == 0L) "Total expenses this month" else if (left < 0) "Over your salary by" else "Left after all expenses")
             amount(if (salary == 0L) total else abs(left), size = 32.sp)
         }
         secondButton(if (salary == 0L) "Add salary" else "Edit salary", Modifier) { model.sheet = Sheet.Salary }
@@ -127,7 +128,8 @@ private fun summary(model: ExpenseModel, entries: List<Entry>) = Column(Modifier
     }
     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
         Column { soft("Salary"); if (salary == 0L) label("Not set", isBold = true) else amount(salary) }
-        Column { soft("Expenses"); amount(total) }
+        // Without a salary the large number is already the expenses, so show the paid part instead of repeating it.
+        if (salary == 0L) Column { soft("Paid"); amount(entries.paidTotal()) } else Column { soft("Expenses"); amount(total) }
         Column { soft("Still to pay"); amount(unpaid.total()) }
     }
     val next = unpaid.filter { it.dueDay > 0 && (!model.isAlert(it) || it.id in model.hiddenAlerts) }.minByOrNull { dueDate(it, model.month) }

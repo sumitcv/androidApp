@@ -2,6 +2,7 @@ package com.local.monthlyexpense
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
@@ -21,8 +24,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.local.monthlyexpense.Domain.dueDate
+import com.local.monthlyexpense.Domain.shortText
 
 @RunWith(AndroidJUnit4::class)
 class ScreenTest {
@@ -37,10 +46,9 @@ class ScreenTest {
         rule.waitForIdle()
     }
 
-    private fun shoot(name: String) {
+    private fun shoot(name: String, view: View = rule.activity.window.decorView) {
         rule.waitForIdle()
         rule.runOnUiThread {
-            val view = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
             File("build/Screens").mkdirs()
@@ -63,6 +71,43 @@ class ScreenTest {
         rule.onNodeWithText("Undo").performClick()
         rule.waitForIdle()
         assertTrue(app.store.book.value.entriesIn(month, "current").none { it.name == "Milk" })
+    }
+
+    @Test fun choosingADueDateInTheCalendar() {
+        fill()
+        val entry = app.store.book.value.entriesIn(month, "current")[1]
+        rule.runOnUiThread { model.sheet = Sheet.EntryForm(entry, "current") }
+        rule.onNodeWithText("No due date").performClick()
+        rule.waitForIdle()
+        shoot("Calendar", ShadowDialog.getLatestDialog().window!!.decorView)
+        // The calendar opens on the month that holds the day a week from now.
+        val target = LocalDate.now().plusDays(7)
+        rule.onNode(hasText(target.dayOfMonth.toString(), substring = false) or hasText(target.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US)))).performClick()
+        rule.onNodeWithText("Set date").performClick()
+        rule.onNodeWithText(target.shortText()).assertExists()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        val saved = app.store.book.value.find(month, entry.id)!!.entry
+        assertEquals(target, dueDate(saved, month))
+        assertTrue(app.store.book.value.alerts(LocalDate.now()).none { it.entry.id == entry.id })
+    }
+
+    @Test fun salaryOfZeroShowsExpensesNotSalary() {
+        fill()
+        rule.runOnUiThread { model.saveSalary(1_00_000_00) }
+        rule.onNodeWithText("Left after all expenses").assertExists()
+        rule.onNodeWithText("₹15,499.50").assertExists()
+        rule.runOnUiThread { model.sheet = Sheet.Salary }
+        rule.onNode(hasSetTextAction()).performTextReplacement("0")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        assertEquals(0L, app.store.book.value.salaryFor(month))
+        rule.onNodeWithText("Not set").assertExists()
+        rule.onNodeWithText("Total expenses this month").assertExists()
+        rule.onNodeWithText("₹84,500.50").assertExists()
+        rule.onNodeWithText("₹56,000").assertExists()
+        rule.onNodeWithText("₹28,500.50").assertExists()
+        shoot("NoSalary")
     }
 
     @Test fun lockAsksForThePIN() {

@@ -33,10 +33,11 @@ fun amountText(paise: Long): String = if (paise == 0L) "" else BigDecimal(paise)
 fun YearMonth.label() = "${monthName()} $year"
 fun YearMonth.monthName(): String = month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 fun YearMonth.shortName(): String = month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+fun LocalDate.shortText() = "$dayOfMonth ${YearMonth.from(this).shortName()}"
 fun count(number: Int, noun: String) = "$number $noun" + if (number == 1) "" else "s"
 
 fun dueText(entry: Entry, month: YearMonth, today: LocalDate): String = when (val days = daysLeft(entry, month, today)) {
     0 -> "Due today"
     1 -> "Due tomorrow"
-    else -> if (days < 0) "${count(-days, "day")} late" else "Due ${dueDate(entry, month).dayOfMonth} ${month.shortName()}"
+    else -> if (days < 0) "${count(-days, "day")} late" else "Due ${dueDate(entry, month).shortText()}"
 }

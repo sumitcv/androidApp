@@ -15,22 +15,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,17 +70,21 @@ import com.local.monthlyexpense.Domain.Part
 import com.local.monthlyexpense.Domain.RecentItem
 import com.local.monthlyexpense.Domain.amountText
 import com.local.monthlyexpense.Domain.count
+import com.local.monthlyexpense.Domain.dueDate
 import com.local.monthlyexpense.Domain.label
 import com.local.monthlyexpense.Domain.money
 import com.local.monthlyexpense.Domain.newId
 import com.local.monthlyexpense.Domain.parseAmount
 import com.local.monthlyexpense.Domain.shortName
+import com.local.monthlyexpense.Domain.shortText
 import com.local.monthlyexpense.Domain.total
 import com.local.monthlyexpense.ExpenseModel
 import com.local.monthlyexpense.Sheet
+import java.time.LocalDate
 import java.time.YearMonth
 
 private const val MAX_NAME = 60
+private const val DAY_MILLIS = 86_400_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,6 +144,33 @@ private fun <T> picker(chosen: T, options: List<T>, name: (T) -> String, modifie
     }
 }
 
+/** Opens a calendar. A bill can fall due in its own month or the one after. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun dateField(chosen: LocalDate?, model: ExpenseModel, onPick: (LocalDate?) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clip(ROUND).border(1.dp, EDGE, ROUND).clickable(role = Role.Button) { isOpen = true }.heightIn(min = 56.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        label(chosen?.shortText() ?: "No due date", size = 16.sp)
+        Icon(Icons.MONTH, null, Modifier.size(20.dp), tint = SOFT)
+    }
+    if (!isOpen) return
+    val first = model.month.atDay(1)
+    val last = model.month.plusMonths(1).atEndOfMonth()
+    // Near the end of a month the next date is most likely in the following one.
+    val shown = chosen ?: if (model.month == model.thisMonth) model.today.plusDays(7) else first
+    val state = rememberDatePickerState(chosen?.toMillis(), shown.toMillis(), first.year..last.year, selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = toDate(utcTimeMillis) in first..last
+    })
+    val colors = DatePickerDefaults.colors(containerColor = CARD)
+    DatePickerDialog({ isOpen = false }, { textButton("Set date") { state.selectedDateMillis?.let { onPick(toDate(it)) }; isOpen = false } },
+        dismissButton = { textButton("No due date", SOFT) { onPick(null); isOpen = false } }, colors = colors) {
+        DatePicker(state, title = null, headline = null, showModeToggle = false, colors = colors)
+    }
+}
+
+private fun LocalDate.toMillis() = toEpochDay() * DAY_MILLIS
+private fun toDate(millis: Long): LocalDate = LocalDate.ofEpochDay(millis / DAY_MILLIS)
+
 private data class PartText(val id: String, val name: String, val amt: String)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -147,7 +185,7 @@ private fun ColumnScope.entryForm(model: ExpenseModel, sheet: Sheet.EntryForm, a
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var amount by remember { mutableStateOf(amountText(old?.amt ?: 0)) }
     var paidTo by remember { mutableStateOf(old?.paidTo.orEmpty()) }
-    var dueDay by remember { mutableStateOf(old?.dueDay ?: 0) }
+    var dueDate by remember { mutableStateOf(old?.takeIf { it.dueDay > 0 }?.let { dueDate(it, model.month) }) }
     var isPaid by remember { mutableStateOf(old?.paid ?: false) }
     var trackId by remember { mutableStateOf(old?.trackId.orEmpty()) }
     var parts by remember { mutableStateOf(old?.parts.orEmpty().map { PartText(it.id, it.name, amountText(it.amt)) }) }
@@ -169,8 +207,8 @@ private fun ColumnScope.entryForm(model: ExpenseModel, sheet: Sheet.EntryForm, a
         if (name.isBlank()) { error = "Write what this expense is for."; return }
         val goalAmount = if (!hasGoal) null else if (goal.isBlank()) 0L else parseAmount(goal)
         if (hasGoal && goalAmount == null) { error = "Enter the goal amount as a number."; return }
-        model.saveEntry(catId, Entry(old?.id ?: newId(), trackId, name.trim(), typed, paidTo.trim(), dueDay, isPaid, used.map { Part(it.id, it.name.trim().ifEmpty { "Part" }, parseAmount(it.amt) ?: 0L) }), goalAmount)
-        if (dueDay > 0 && !model.canRemind) actions.allowReminders()
+        model.saveEntry(catId, Entry(old?.id ?: newId(), trackId, name.trim(), typed, paidTo.trim(), dueDate?.dayOfMonth ?: 0, dueDate?.let { YearMonth.from(it) > model.month } ?: false, isPaid, used.map { Part(it.id, it.name.trim().ifEmpty { "Part" }, parseAmount(it.amt) ?: 0L) }), goalAmount)
+        if (dueDate != null && !model.canRemind) actions.allowReminders()
     }
     if (old == null) LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -196,7 +234,7 @@ private fun ColumnScope.entryForm(model: ExpenseModel, sheet: Sheet.EntryForm, a
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) { fieldName("Paid to"); field(paidTo, "HDFC bank") { paidTo = it } }
-            Column(Modifier.weight(1f)) { fieldName("Due date"); picker(dueDay, (0..31).toList(), { if (it == 0) "No due date" else "Day $it" }) { dueDay = it } }
+            Column(Modifier.weight(1f)) { fieldName("Due date"); dateField(dueDate, model) { dueDate = it } }
         }
         if (parts.isNotEmpty()) fieldName("Parts")
         for (part in parts) key(part.id) {

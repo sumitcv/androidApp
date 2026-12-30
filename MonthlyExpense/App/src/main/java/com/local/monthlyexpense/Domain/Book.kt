@@ -8,7 +8,10 @@ import java.util.UUID
 /** All money is held in paise, so adding never drifts. */
 data class Part(val id: String, val name: String, val amt: Long)
 
-/** [trackId] stays the same when an entry is copied to another month; it links one item across years. */
+/**
+ * [trackId] stays the same when an entry is copied to another month; it links one item across years.
+ * [dueDay] is 0 without a due date. With [isDueNext] the bill falls due in the month after its own.
+ */
 data class Entry(
     val id: String,
     val trackId: String,
@@ -16,6 +19,7 @@ data class Entry(
     val amt: Long,
     val paidTo: String = "",
     val dueDay: Int = 0,
+    val isDueNext: Boolean = false,
     val paid: Boolean = false,
     val parts: List<Part> = emptyList(),
 ) {
@@ -103,6 +107,16 @@ data class Book(
         return cleared.withEntries(month, catId, cleared.entriesIn(month, catId) + saved)
     }
 
+    /** Gives a changed due date to the same item in later months too, unless it was set differently there or is already paid. */
+    fun carryDueDate(month: YearMonth, before: Entry, after: Entry): Book {
+        if (before.dueDay == after.dueDay && before.isDueNext == after.isDueNext) return this
+        return copy(months = months.mapValues { (key, box) ->
+            if (key <= month) box else box.mapValues { (_, list) ->
+                list.map { if (it.trackId == before.trackId && !it.paid && it.dueDay == before.dueDay && it.isDueNext == before.isDueNext) it.copy(dueDay = after.dueDay, isDueNext = after.isDueNext) else it }
+            }
+        })
+    }
+
     fun setGoal(trackId: String, goal: Long) = copy(goals = if (goal > 0) goals + (trackId to goal) else goals - trackId)
 
     /** What a copy would add. Merging leaves out items the target month already has. */
@@ -155,6 +169,7 @@ fun List<Entry>.paidTotal() = sumOf { if (it.paid) it.amt else 0L }
 fun Entry.freshCopy() = copy(id = newId(), paid = false, parts = parts.map { it.copy(id = newId()) })
 
 /** Day 31 means the last day in a shorter month. */
-fun dueDate(entry: Entry, month: YearMonth): LocalDate = month.atDay(entry.dueDay.coerceIn(1, month.lengthOfMonth()))
+fun dueDate(entry: Entry, month: YearMonth): LocalDate = dueDate(entry.dueDay, entry.isDueNext, month)
+fun dueDate(day: Int, isNext: Boolean, month: YearMonth): LocalDate = month.plusMonths(if (isNext) 1 else 0).let { it.atDay(day.coerceIn(1, it.lengthOfMonth())) }
 fun daysLeft(entry: Entry, month: YearMonth, today: LocalDate) = ChronoUnit.DAYS.between(today, dueDate(entry, month)).toInt()
 fun needsAlert(entry: Entry, month: YearMonth, today: LocalDate) = entry.dueDay > 0 && entry.isDue && daysLeft(entry, month, today) <= 0

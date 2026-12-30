@@ -1,7 +1,9 @@
 package com.local.monthlyexpense.Data
 
 import com.local.monthlyexpense.Domain.YearReport
+import com.local.monthlyexpense.Domain.dueDate
 import com.local.monthlyexpense.Domain.label
+import com.local.monthlyexpense.Domain.shortText
 import com.local.monthlyexpense.Domain.monthsOf
 import com.local.monthlyexpense.Domain.shortName
 import java.io.OutputStream
@@ -26,8 +28,8 @@ object ExcelWriter {
         val paid = listOf(listOf<Any>("Category", "Item") + monthsOf(report.year).map { it.shortName() } + "Paid in ${report.year}") +
             report.rows.mapIndexed { i, row -> listOf<Any>(row.category.name, row.name) + row.paid.map(::Amount) + Formula("SUM(C${i + 2}:N${i + 2})", row.total) } +
             listOf(listOf<Any>("Total", "") + (0..12).map { i -> Formula("SUM(${column(i + 2)}2:${column(i + 2)}$lastRow)", if (i < 12) report.paidIn(i) else report.paid) })
-        val entries = listOf(listOf<Any>("Month", "Category", "Item", "Amount", "Paid to", "Due day", "Status")) + report.entries.map { (month, cat, entry) ->
-            listOf(month.label(), cat.name, entry.name, Amount(entry.amt), entry.paidTo, if (entry.dueDay > 0) entry.dueDay.toString() else "",
+        val entries = listOf(listOf<Any>("Month", "Category", "Item", "Amount", "Paid to", "Due date", "Status")) + report.entries.map { (month, cat, entry) ->
+            listOf(month.label(), cat.name, entry.name, Amount(entry.amt), entry.paidTo, if (entry.dueDay > 0) "${dueDate(entry, month).shortText()} ${dueDate(entry, month).year}" else "",
                 if (entry.paid) "Paid" else if (entry.isDue) "Unpaid" else "No bill")
         }
         ZipOutputStream(out).use { zip ->

@@ -26,7 +26,7 @@ class PhoneTest {
     private val app get() = ApplicationProvider.getApplicationContext<ExpenseApp>()
 
     @Test fun backupComesBackTheSame() {
-        val book = sampleBook().copyMonth(DEC, JAN, false).copy(salaries = mapOf(DEC to 5_00L), limits = mapOf("loan" to 7_00L), autoCopied = JAN).hideCategory("security", JAN)
+        val book = sampleBook().copyMonth(DEC, JAN, false).copy(salaries = mapOf(DEC to 5_00L), limits = mapOf("loan" to 7_00L), autoCopied = JAN).hideCategory("security", JAN).saveEntry(DEC, "loan", Entry("e9", "", "Next month bill", 9_00, dueDay = 9, isDueNext = true))
         val back = BookCodec.decode(BookCodec.encode(book))
         fun plain(b: com.local.monthlyexpense.Domain.Book) = b.copy(months = b.months.mapValues { (_, box) -> box.filterValues { it.isNotEmpty() }.mapValues { (_, list) -> list.map { e -> e.copy(parts = e.parts.map { it.copy(id = "") }) } } })
         assertEquals(plain(book), plain(back))
