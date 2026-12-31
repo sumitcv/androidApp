@@ -20,6 +20,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +55,8 @@ fun monthScreen(model: ExpenseModel) {
     val month = model.month
     val cats = book.categoriesIn(month)
     val entries = book.allEntries(month)
-    page(top = {
+    val move = remember { ItemMove() }
+    Box { page(top = {
         iconButton(Icons.LEFT, "Previous month") { model.shiftMonth(-1) }
         Column(Modifier.weight(1f).clip(ROUND).clickable(role = Role.Button) { model.openTab(Screen.YEAR) }.heightIn(min = 48.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             label(month.label(), size = 17.sp, isBold = true)
@@ -73,14 +76,19 @@ fun monthScreen(model: ExpenseModel) {
         if (entries.isEmpty()) item("empty") { emptyMonth(model) }
         item("filters") { filters(model, entries) }
         val shown = if (model.filter == Filter.ALL) cats else cats.filter { cat -> book.entriesIn(month, cat.id).any(model::matches) }
-        for (cat in shown) item(cat.id) { categoryCard(model, cat) }
+        for (cat in shown) item(cat.id) { categoryCard(model, cat, move) }
         if (model.filter == Filter.ALL) item("new") {
+            Column {
             Box(Modifier.fillMaxWidth().border(1.dp, EDGE, ROUND).clip(ROUND).clickable(role = Role.Button) { model.sheet = Sheet.CategoryForm(null) }.heightIn(min = 48.dp), Alignment.Center) {
                 label("+ New category", size = 14.sp, isBold = true)
+            }
+            if (cats.size > 1 && entries.isNotEmpty()) soft("To move an item, hold it and drag it to another category.", Modifier.fillMaxWidth().padding(top = 8.dp), TextAlign.Center)
             }
         } else if (shown.isEmpty()) item("none") {
             soft(if (model.filter == Filter.PAID) "Nothing paid yet this month. Tick an item when you pay it." else "Nothing left to pay this month.", Modifier.fillMaxWidth().padding(24.dp), TextAlign.Center)
         }
+    }
+        moveTargets(model, move)
     }
 }
 
@@ -162,7 +170,7 @@ private fun filters(model: ExpenseModel, entries: List<Entry>) = Row(Modifier.fi
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun categoryCard(model: ExpenseModel, cat: Category) = colorCard(cat.tone) {
+private fun categoryCard(model: ExpenseModel, cat: Category, move: ItemMove) = colorCard(cat.tone) {
     val book = model.book
     val entries = book.entriesIn(model.month, cat.id)
     val billed = entries.filter { it.amt > 0 }
@@ -191,7 +199,7 @@ private fun categoryCard(model: ExpenseModel, cat: Category) = colorCard(cat.ton
         iconButton(Icons.MORE, "Edit category ${cat.name}") { model.sheet = Sheet.CategoryForm(cat.id) }
     }
     if (!isOpen) return@colorCard
-    for (entry in entries.filter(model::matches)) entryRow(model, cat, entry)
+    for (entry in entries.filter(model::matches)) key(entry.id) { entryRow(model, cat, entry, move) }
     if (model.filter == Filter.ALL) Box(Modifier.fillMaxWidth().lineAbove().clickable(role = Role.Button) { model.sheet = Sheet.EntryForm(null, cat.id) }.heightIn(min = 48.dp).padding(start = 42.dp, end = 12.dp), Alignment.CenterStart) {
         label("+ Add to ${cat.name}", size = 14.sp, isBold = true)
     }
@@ -205,11 +213,11 @@ private fun limitText(limit: Long?, total: Long) {
 }
 
 @Composable
-private fun entryRow(model: ExpenseModel, cat: Category, entry: Entry) = Column(Modifier.lineAbove()) {
+private fun entryRow(model: ExpenseModel, cat: Category, entry: Entry, move: ItemMove) = Column(Modifier.lineAbove().movable(move, entry, cat.id, model::moveEntry)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The box sits under the category name; the tap area around it is larger.
-        Box(Modifier.padding(start = 29.dp).size(48.dp).toggleable(entry.paid, role = Role.Checkbox) { model.togglePaid(entry) }.semantics { contentDescription = "${entry.name} paid" }, Alignment.Center) { tickBox(entry.paid) }
-        Row(Modifier.weight(1f).clickable(role = Role.Button) { edit(model, entry) }.heightIn(min = 48.dp).padding(end = 12.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.padding(start = 29.dp).size(48.dp).toggleable(entry.paid, role = Role.Checkbox) { if (move.entry == null) model.togglePaid(entry) }.semantics { contentDescription = "${entry.name} paid" }, Alignment.Center) { tickBox(entry.paid) }
+        Row(Modifier.weight(1f).clickable(role = Role.Button) { if (move.entry == null) edit(model, entry) }.heightIn(min = 48.dp).padding(end = 12.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 label(entry.name, color = if (entry.paid) SOFT else INK, isBold = !entry.paid)
                 val isLate = model.isAlert(entry)

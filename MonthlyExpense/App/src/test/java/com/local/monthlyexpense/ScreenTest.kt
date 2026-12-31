@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -108,6 +111,31 @@ class ScreenTest {
         rule.onNodeWithText("₹56,000").assertExists()
         rule.onNodeWithText("₹28,500.50").assertExists()
         shoot("NoSalary")
+    }
+
+    @Test fun draggingAnItemToAnotherCategory() {
+        fill()
+        val before = app.store.book.value
+        val loan = before.entriesIn(month, "loan")[0]
+        fun row() = rule.onNode(hasText("HDFC bank", substring = true) and hasClickAction())
+        // Holding without moving changes nothing and does not open the form.
+        row().performTouchInput { down(center); advanceEventTime(800); up() }
+        rule.waitForIdle()
+        assertEquals(before, app.store.book.value); assertEquals(null, model.sheet)
+        row().performTouchInput { down(center); advanceEventTime(800); moveBy(Offset(0f, 60f)) }
+        rule.onNodeWithText("Drop Home loan on a category").assertExists()
+        val from = row().fetchSemanticsNode().boundsInRoot
+        val to = rule.onAllNodesWithText("Security / Insurance", useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot.center
+        row().performTouchInput { moveTo(to - from.topLeft) }
+        rule.onNodeWithText("Drop here").assertExists()
+        shoot("Move")
+        row().performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(loan, app.store.book.value.entriesIn(month, "security").single())
+        rule.onNodeWithText("Home loan moved to Security / Insurance").assertExists()
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(before, app.store.book.value)
     }
 
     @Test fun lockAsksForThePIN() {

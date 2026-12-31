@@ -4,7 +4,7 @@ An Android app for planning and tracking monthly expenses. It works fully offlin
 
 ## What it does
 
-- **Month:** expenses grouped by category, with paid ticks, due dates, limits, split amounts and savings goals. Any month can be copied into another (merge or replace).
+- **Month:** expenses grouped by category, with paid ticks, due dates, limits, split amounts and savings goals. Any month can be copied into another (merge or replace). Hold an item and drag it to move it to another category.
 - **Chart:** spending by category, compared with the month before.
 - **Year:** what was paid each month and for each item, with a full history per item. Exports to Excel and PDF.
 - **Settings:** five themes, salary, category limits, automatic copy into a new month, backup and restore, app lock, and deleting a month.

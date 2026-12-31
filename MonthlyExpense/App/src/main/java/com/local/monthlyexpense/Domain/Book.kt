@@ -107,6 +107,18 @@ data class Book(
         return cleared.withEntries(month, catId, cleared.entriesIn(month, catId) + saved)
     }
 
+    /** Moves an item to another category from [month] on. Earlier months keep it where it was, so their totals stay true. */
+    fun moveEntry(month: YearMonth, entryId: String, toId: String): Book {
+        val found = find(month, entryId) ?: return this
+        val fromId = found.category.id
+        if (fromId == toId) return this
+        return copy(months = months.mapValues { (key, box) ->
+            val moving = box[fromId].orEmpty().filter { if (key == month) it.id == entryId else it.trackId == found.entry.trackId }
+            if (key < month || moving.isEmpty() || categoriesIn(key).none { it.id == toId }) box
+            else box + (fromId to box[fromId].orEmpty() - moving.toSet()) + (toId to box[toId].orEmpty() + moving)
+        })
+    }
+
     /** Gives a changed due date to the same item in later months too, unless it was set differently there or is already paid. */
     fun carryDueDate(month: YearMonth, before: Entry, after: Entry): Book {
         if (before.dueDay == after.dueDay && before.isDueNext == after.isDueNext) return this
@@ -122,8 +134,9 @@ data class Book(
     /** What a copy would add. Merging leaves out items the target month already has. */
     fun copyPlan(source: YearMonth, target: YearMonth, replace: Boolean): List<CopyGroup> = categoriesIn(target).map { cat ->
         val here = entriesIn(target, cat.id)
+        val hereIds = allEntries(target).map { it.trackId }.toSet()
         CopyGroup(cat, entriesIn(source, cat.id).filter { from ->
-            replace || here.none { it.trackId == from.trackId || it.name.equals(from.name, ignoreCase = true) }
+            replace || (from.trackId !in hereIds && here.none { it.name.equals(from.name, ignoreCase = true) })
         })
     }.filter { it.entries.isNotEmpty() }
 

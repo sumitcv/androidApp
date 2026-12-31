@@ -135,10 +135,16 @@ class ExpenseModel(app: Application) : AndroidViewModel(app) {
         sheet = null
         closed = closed - catId
         commit(if (old == null) "${entry.name} added" else if (hasNewDate) "Saved. Later months get this due date too" else "Changes saved") { current ->
-            val saved = (if (old == null) current else current.carryDueDate(month, old, entry)).saveEntry(month, catId, entry)
+            val saved = (if (old == null) current else current.carryDueDate(month, old, entry).moveEntry(month, entry.id, catId)).saveEntry(month, catId, entry)
             val trackId = saved.entriesIn(month, catId).first { it.id == entry.id }.trackId
             if (goal == null) saved else saved.setGoal(trackId, goal)
         }
+    }
+
+    fun moveEntry(entry: Entry, catId: String) {
+        val cat = book.categoriesIn(month).find { it.id == catId } ?: return
+        closed = closed - catId
+        commit("${entry.name} moved to ${cat.name}") { it.moveEntry(month, entry.id, catId) }
     }
 
     fun deleteEntry(entry: Entry) { sheet = null; commit("Expense deleted") { it.removeEntry(month, entry.id) } }

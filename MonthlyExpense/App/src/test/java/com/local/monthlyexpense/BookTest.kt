@@ -114,6 +114,21 @@ class BookTest {
         assertEquals("earlier months stay", 5, both.carryDueDate(JAN, both.entriesIn(JAN, "loan")[0], moved).entriesIn(DEC, "loan")[0].dueDay)
     }
 
+    @Test fun movingAnItemKeepsItWholeAndLeavesThePastAlone() {
+        val both = book.copyMonth(DEC, JAN, false).saveCategory(null, "Investment")
+        val target = both.categories.last().id
+        val bike = both.entriesIn(DEC, "saving")[0]
+        val moved = both.moveEntry(DEC, bike.id, target)
+        assertEquals(listOf(bike), moved.entriesIn(DEC, target)); assertTrue(moved.entriesIn(DEC, "saving").isEmpty())
+        assertEquals("later months follow", "Bike", moved.entriesIn(JAN, target).single().name)
+        assertEquals(both.total(DEC) to both.total(JAN), moved.total(DEC) to moved.total(JAN))
+        assertEquals("goal and history stay", 50_000_00L, moved.trackPaid(bike.trackId)); assertEquals(both.goals, moved.goals)
+        val later = both.moveEntry(JAN, both.entriesIn(JAN, "saving")[0].id, target)
+        assertEquals("earlier months stay", listOf(bike), later.entriesIn(DEC, "saving"))
+        assertTrue("a merge does not bring it back twice", later.copyPlan(DEC, JAN, false).isEmpty())
+        assertEquals(both, both.moveEntry(DEC, bike.id, "saving")); assertEquals(both, both.moveEntry(DEC, "missing", target))
+    }
+
     @Test fun hiddenCategoryKeepsItsPast() {
         val hidden = book.copyMonth(DEC, JAN, false).hideCategory("saving", JAN)
         assertEquals(50_000_00L, hidden.total(DEC) - hidden.total(JAN)); assertEquals(50_000_00L, hidden.yearReport(2026).rows.first { it.name == "Bike" }.total)
