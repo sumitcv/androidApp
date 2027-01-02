@@ -2,6 +2,30 @@
 
 An Android dashboard for a phone or tablet fixed in a car or on a two-wheeler. Native Android views, no libraries; the release APK is about 0.2 MB.
 
+## Screens
+
+On a tablet:
+
+| Home | On the way |
+|---|---|
+| ![Home with speed, map, tyres and the song that is playing](Docs/Screenshots/TabletHome.png) | ![Map turned with the road, next turn in 260 metres](Docs/Screenshots/TabletRoute.png) |
+
+| Media | Papers |
+|---|---|
+| ![Song, singer, album and cover beside the music apps](Docs/Screenshots/TabletMedia.png) | ![Insurance, PUC, RC and service dates](Docs/Screenshots/TabletPapers.png) |
+
+| Fuel | Night colours, phone on its side |
+|---|---|
+| ![Fill-up form with the average and past fill-ups](Docs/Screenshots/TabletFuel.png) | ![The route in the Gold night colours](Docs/Screenshots/PhoneNight.png) |
+
+On a phone:
+
+| Home | Press Start | On the way | Colours |
+|---|---|---|---|
+| ![Home on a phone](Docs/Screenshots/PhoneHome.png) | ![The whole way with the Start button](Docs/Screenshots/PhoneStart.png) | ![Next turn on a phone](Docs/Screenshots/PhoneRoute.png) | ![Five day and five night colour sets](Docs/Screenshots/PhoneColours.png) |
+
+Drawn by the app's own tests with sample data. Map © OpenStreetMap contributors.
+
 ## What it does
 
 - **Home:** speed with a limit warning, trip distance, average and top speed, map, music buttons.

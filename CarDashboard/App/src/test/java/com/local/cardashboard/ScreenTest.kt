@@ -84,6 +84,7 @@ abstract class ScreenTest {
         place = 28.6318 to 77.2166; activity.openTab(Tab.Maps); pace = 0f; shoot("Start"); activity.guideTo(Spot("Humayun's Tomb", "", 28.5933, 77.2507)); repeat(8) { Thread.sleep(40); idle() }; shoot("GuideWhole"); activity.guide.begin(); pace = null
         place = 28.62 to 77.2252; val route = activity.guide.tracker!!.route; val middle = (0 until route.size).first { route.along[it] > 2450 }; place = route.latitudes[middle] to route.longitudes[middle]; shoot("GuideMaps"); activity.openTab(Tab.Home); shoot("GuideHome"); activity.stopGuide(); place = 28.47 to 77.05; shoot("After")
         activity.showSpots("Where to?", listOf(Spot("Humayun's Tomb", "Mathura Road, Nizamuddin East, Delhi", 28.5933, 77.2507), Spot("Indian Oil", "Hanuman Lane, Connaught Place", 28.64, 77.21))) {}; shoot("Spots"); activity.closeSheet()
+        repeat(30) { idle() } // the last message goes away
         playSong(activity.application, android.media.session.PlaybackState.STATE_PLAYING); activity.song.start(); activity.openTab(Tab.Media); shoot("SongMedia"); activity.openTab(Tab.Home); shoot("SongHome")
         activity.say("Place saved", "Add name" to {}, "Undo" to {}); shoot("Message")
     }
