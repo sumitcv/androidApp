@@ -1,0 +1,5 @@
+# The wrapper script must keep Unix line endings or it fails on Linux (GitHub Actions).
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.sh text eol=lf
