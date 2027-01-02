@@ -1,5 +1,15 @@
 package com.local.cardashboard
 
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.provider.Settings
 import android.Manifest
 import android.app.Application
 import android.location.Location
@@ -33,7 +43,7 @@ class UseTest {
     private val root get() = activity.findViewById<ViewGroup>(android.R.id.content)
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
 
-    @Before fun clean() { Store.vehicles = emptyList(); Store.places = emptyList(); Store.home = null; Store.work = null; Store.palette = "highway"; Store.currentId = 0; Store.isWarm = false; Store.reminderDays = 30
+    @Before fun clean() { Store.vehicles = emptyList(); Store.places = emptyList(); Store.home = null; Store.work = null; Store.palette = "highway"; Store.currentId = 0; Store.isWarm = false; Store.reminderDays = 30; Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "")
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION); shadowOf(app.getSystemService(LocationManager::class.java)).setProviderEnabled(LocationManager.GPS_PROVIDER, true) }
     private fun open() { controller = Robolectric.buildActivity(MainActivity::class.java).setup(); idle() }
     private fun idle(millis: Long = 300) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
@@ -53,6 +63,14 @@ class UseTest {
         tap("Save"); assertTrue(has("Give it a name first"))
         tap("Bike or scooter"); type("Metore 350"); tap("Save")
         assertEquals(1, Store.vehicles.size); assertEquals("Metore 350", activity.vehicle.name); assertEquals(Kind.Bike, activity.vehicle.kind); assertFalse(has("Air")); assertFalse(has("Your car or bike"))
+    }
+    @Test fun theSongIsShownOnceAllowed() {
+        name("Swift"); open(); activity.openTab(Tab.Media); idle(); assertTrue(has("Song name is off")); assertFalse(has("No music yet")); tap("Show song names"); assertTrue(has("Turn on the switch"))
+        controller.pause().stop(); val song = playSong(app, PlaybackState.STATE_PLAYING); controller.restart().start().resume(); idle(1500)
+        assertTrue(has("Kesariya Balam")); assertTrue(has("Folk Singers")); assertTrue(has("Songs of the Road")); assertFalse(has("Show song names")); assertNotNull(activity.song.art); assertTrue(activity.song.isPlaying)
+        // Pausing keeps the name on the screen.
+        shadowOf(song).setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, 65_000, 1f).build()); idle(1500)
+        assertTrue(has("Kesariya Balam")); assertFalse(has("No music yet")); assertFalse(activity.song.isPlaying); activity.openTab(Tab.Home); idle(); assertTrue(has("Kesariya Balam"))
     }
     @Test fun firstStartCanBeSkipped() { open(); tap("Close"); assertEquals("My car", activity.vehicle.name); assertFalse(has("Your car or bike")); activity.rebuild(); idle(); assertFalse(has("Your car or bike")) }
     @Test fun turningThePhoneKeepsTheScreen() {
@@ -148,4 +166,15 @@ class UseTest {
             assertEquals(28.5933, Store.work!!.latitude, 0.0)
         } finally { activity.guide.stop() }
     }
+}
+
+/** A music app that plays a song, with access to its name allowed. */
+fun playSong(app: Application, state: Int): MediaController {
+    Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", ComponentName(app, SongAccess::class.java).flattenToString())
+    val cover = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).apply { Canvas(this).apply { drawColor(0xFF7A3B1E.toInt()); drawCircle(150f, 190f, 110f, Paint().apply { color = 0xFFF0B04A.toInt() }) } }
+    val song = MediaSession(app, "Music").controller
+    shadowOf(song).setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Kesariya Balam, the long desert version").putString(MediaMetadata.METADATA_KEY_ARTIST, "Folk Singers").putString(MediaMetadata.METADATA_KEY_ALBUM, "Songs of the Road").putLong(MediaMetadata.METADATA_KEY_DURATION, 245_000).putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build())
+    shadowOf(song).setPlaybackState(PlaybackState.Builder().setState(state, 65_000, 1f).build())
+    shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(song)
+    return song
 }

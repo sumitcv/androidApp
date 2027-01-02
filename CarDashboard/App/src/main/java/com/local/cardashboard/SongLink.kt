@@ -25,6 +25,7 @@ class SongLink(private val context: Context, private val onChange: () -> Unit) {
     private var isRunning = false
     var title = ""; private set
     var artist = ""; private set
+    var album = ""; private set
     var art: Bitmap? = null; private set
     var duration = 0L; private set
 
@@ -39,28 +40,33 @@ class SongLink(private val context: Context, private val onChange: () -> Unit) {
     private val listener = MediaSessionManager.OnActiveSessionsChangedListener { choose(it.orEmpty()) }
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) { read(metadata); onChange() }
-        override fun onPlaybackStateChanged(state: PlaybackState?) = onChange()
-        override fun onSessionDestroyed() { choose(emptyList()) }
+        // Paused or ended: another app may be the one that plays now.
+        override fun onPlaybackStateChanged(state: PlaybackState?) { if (state?.state == PlaybackState.STATE_PLAYING) onChange() else look() }
+        override fun onSessionDestroyed() = look()
     }
     fun start() {
         if (isRunning || !hasAccess) return
-        try { sessions.addOnActiveSessionsChangedListener(listener, access); isRunning = true; choose(sessions.getActiveSessions(access)) } catch (error: SecurityException) { /* access was just taken away */ }
+        try { sessions.addOnActiveSessionsChangedListener(listener, access); isRunning = true; look() } catch (error: SecurityException) { /* access was just taken away */ }
     }
+    private fun look() { choose(try { sessions.getActiveSessions(access) } catch (error: SecurityException) { emptyList() }) }
     fun stop() {
         if (!isRunning) return
         sessions.removeOnActiveSessionsChangedListener(listener); isRunning = false
         controller?.unregisterCallback(callback); controller = null; art = null
     }
     private fun choose(all: List<MediaController>) {
-        val next = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: all.firstOrNull()
-        controller?.unregisterCallback(callback); controller = next; next?.registerCallback(callback)
+        val next = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: all.firstOrNull { it.metadata != null } ?: all.firstOrNull()
+        if (next?.sessionToken != controller?.sessionToken) { controller?.unregisterCallback(callback); controller = next; next?.registerCallback(callback) }
         read(next?.metadata); onChange()
     }
     private fun read(data: MediaMetadata?) {
-        title = data?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        artist = data?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        // Apps fill in different fields; take the first one that says something.
+        fun first(vararg keys: String) = keys.firstNotNullOfOrNull { key -> data?.getText(key)?.toString()?.takeIf { it.isNotBlank() } }.orEmpty()
+        title = first(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        artist = first(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+        album = first(MediaMetadata.METADATA_KEY_ALBUM).takeIf { it != title }.orEmpty()
         duration = data?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
-        val picture = data?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: data?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        val picture = data?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: data?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: data?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         // Covers can be very large; a small copy is enough and saves memory.
         art = picture?.let { if (maxOf(it.width, it.height) <= 360) it else { val scale = 360f / maxOf(it.width, it.height); Bitmap.createScaledBitmap(it, (it.width * scale).toInt().coerceAtLeast(1), (it.height * scale).toInt().coerceAtLeast(1), true) } }
     }

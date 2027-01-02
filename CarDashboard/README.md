@@ -7,7 +7,7 @@ An Android dashboard for a phone or tablet fixed in a car or on a two-wheeler. N
 - **Home:** speed with a limit warning, trip distance, average and top speed, map, music buttons.
 - **Maps:** search a place, see the whole way, press Start. The map then turns with the road, shows the next three turns and speaks them in Hindi (English if the phone has no Hindi voice). It finds a new way when you leave the route.
 - **Saved places:** one button saves the spot where you are; name it later.
-- **Media and Apps:** buttons for the song that is playing, and shortcuts. Video apps open only when the car is parked.
+- **Media and Apps:** name, singer, album and cover of the song that is playing, its buttons, and shortcuts. Android ties the song name to "Notification access"; the app asks for it and reads no notifications. Video apps open only when the car is parked.
 - **Fuel:** fill-ups and the average per litre (full tank to full tank).
 - **Papers:** insurance, PUC, RC and service dates, with a notice 15 or 30 days before.
 - **Several vehicles**, each with its own data, and ten colour sets for day, night and e-ink.

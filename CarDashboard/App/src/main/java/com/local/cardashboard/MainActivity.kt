@@ -333,7 +333,7 @@ class MainActivity : Activity() {
         set(value) { window.attributes = window.attributes.apply { screenBrightness = value / 100f } }
     fun askSongAccess() {
         if (song.hasAccess) return
-        say("Switch on Car Dashboard in the list", "Open list" to {
+        say("Turn on the switch on the next screen", "Open" to {
             val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             if (Build.VERSION.SDK_INT < 30 || !links.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(this, SongAccess::class.java).flattenToString()))) links.start(list)
         })

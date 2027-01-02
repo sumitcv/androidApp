@@ -86,7 +86,9 @@ class Milestone(private val host: MainActivity) {
 class Player(private val host: MainActivity, private val isLarge: Boolean) {
     private val kit = host.kit; private val look = kit.palette
     private val art = ImageView(host).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val title = kit.text("", if (isLarge || kit.isWide) 28 else 23, isBold = true); private val artist = kit.text("", if (isLarge || kit.isWide) 20 else 17, look.muted)
+    private val title = kit.text("", if (isLarge || kit.isWide) 28 else 23, isBold = true, lines = if (if (isLarge) kit.isShort else !kit.isWide) 1 else 2); private val album = kit.text("", 18, look.muted)
+    private val allow = kit.button("Show song names", ink = look.accentInk) {}.also { kit.press(it, look.accent, 20, look.edge) { host.askSongAccess() } }
+    private val artist = kit.text("", if (isLarge || kit.isWide) 20 else 17, look.muted)
     private val done = kit.text("", 18, look.muted); private val whole = kit.text("", 18, look.muted).apply { gravity = Gravity.END }
     private val bar = android.widget.ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(look.ink); progressBackgroundTintList = android.content.res.ColorStateList.valueOf(look.line); progressBackgroundTintMode = android.graphics.PorterDuff.Mode.SRC
@@ -101,7 +103,7 @@ class Player(private val host: MainActivity, private val isLarge: Boolean) {
 
     val view: View = with(kit) {
         art.background = shape(look.sunken, 18); art.clipToOutline = true
-        val words = press(column(4) { put(title); put(artist); put(bar, FILL, 14) }, corner = 12) { host.askSongAccess() }
+        val words = press(column(4) { put(title); put(artist); if (isLarge) put(album); put(bar, FILL, 14) }, corner = 12) { host.askSongAccess() }
         if (!isLarge) row(if (isWide) 20 else 14) {
             if (isWide) pad(this, 16, 16, 20, 16) else pad(this, 14, 12, 14, 12)
             put(art, if (isWide) 116 else 72, if (isWide) 116 else 72); put(words, 0, WRAP, 1f)
@@ -109,16 +111,19 @@ class Player(private val host: MainActivity, private val isLarge: Boolean) {
         } else {
             val buttons = row { put(quieter, 60, 60); space(); put(previous, 60, 60); space(); put(play, 84, 84); space(); put(next, 60, 60); space(); put(louder, 60, 60) }
             val times = row { put(done, 0, WRAP, 1f); put(whole, 0, WRAP, 1f) }
-            if (isWide) column(14) { pad(this, 24, 24); put(art, FILL, 0, 1f); put(words); put(times); put(buttons) }
-            else column(16) { pad(this, 20, 20); put(row(18) { put(art, 130, 130); put(words, 0, WRAP, 1f) }); put(times); put(buttons) }
+            if (isWide) column(14) { pad(this, 24, 24); put(art, FILL, 0, 1f); put(words); put(allow); put(times); put(buttons) }
+            else column(16) { pad(this, 20, 20); put(row(18) { put(art, 130, 130); put(words, 0, WRAP, 1f) }); put(allow); put(times); put(buttons) }
         }
     }.also { kit.card(it) }
 
     fun refresh() {
         val song = host.song; val isPlaying = song.isPlaying
         val isKnown = song.title.isNotEmpty()
-        title.show(if (isKnown) song.title else if (isPlaying) "Playing" else "No music yet")
-        artist.show(if (isKnown) song.artist else if (song.hasAccess) "Open a music app to start" else "Tap for song names")
+        val isAllowed = song.hasAccess
+        title.show(if (isKnown) song.title else if (!isAllowed) "Song name is off" else if (isPlaying) "Playing" else "No music yet")
+        artist.show(if (isKnown) song.artist else if (!isAllowed) (if (isLarge) "See song, singer and cover" else "Tap to see song") else if (isPlaying) "This app gives no song name" else "Open a music app to start")
+        album.show(if (isKnown) song.album else ""); album.showIf(album.text.isNotEmpty()); allow.showIf(!isAllowed)
+        bar.showIf(song.duration > 0 || !isLarge)
         bar.progress = if (song.duration > 0) (song.position * 1000 / song.duration).toInt() else 0
         if (isLarge) { done.show(if (song.duration > 0) clock(song.position) else ""); whole.show(if (song.duration > 0) clock(song.duration) else "") }
         if (wasPlaying != isPlaying) { wasPlaying = isPlaying; play.setImageResource(if (isPlaying) R.drawable.icon_pause else R.drawable.icon_play) }
